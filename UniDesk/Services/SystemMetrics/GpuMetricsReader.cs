@@ -30,7 +30,7 @@ public sealed class GpuMetricsReader : IGpuMetricsReader
         _readAmd = amdReader.Read;
         _readGpuEngine = gpuEngineReader.Read;
         _readLibre = libreReader.Read;
-        _ownedReaders = [nvidiaReader, gpuEngineReader, libreReader];
+        _ownedReaders = [nvidiaReader, amdReader, gpuEngineReader, libreReader];
     }
 
     public GpuMetricsReader(

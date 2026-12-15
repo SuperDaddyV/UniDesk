@@ -460,6 +460,90 @@ public class HardwareServiceIntegrationTests
             HardwareIpcProtocol.SerializeResponse(response));
     }
 
+    [Fact]
+    public async Task PipeServer_ShouldDeliverLargePayloadsCompletelyAcrossRepeatedAndConcurrentRequests()
+    {
+        var sensors = Enumerable.Range(0, 180)
+            .Select(i => new HardwareSensorDto(
+                $"/amdcpu/0/sensor/{i}",
+                "AMD Ryzen 7 5700X 8-Core Processor",
+                i % 3 == 0 ? HardwareDeviceType.Cpu : HardwareDeviceType.Motherboard,
+                $"Sensor Channel #{i:D3}",
+                i % 2 == 0 ? "Temperature" : "Load",
+                35.5 + (i % 40)))
+            .ToArray();
+        var largeResponse = CreateAvailableResponse() with
+        {
+            CapturedAtUtc = DateTimeOffset.UtcNow,
+            Sensors = sensors,
+            ServiceVersion = "large-payload-test"
+        };
+        Assert.True(HardwareIpcProtocol.SerializeResponse(largeResponse).Length > 20_000);
+
+        var state = new HardwareSnapshotState();
+        state.Update(largeResponse);
+        var pipeName = $"UniDesk.HardwareMetrics.LargeTests.{Guid.NewGuid():N}";
+        var server = new HardwarePipeServer(new HardwareServiceRequestHandler(state), pipeName);
+        using var shutdown = new CancellationTokenSource();
+        var runTask = server.RunAsync(shutdown.Token);
+
+        async Task QueryAndAssertCompleteAsync()
+        {
+            await using var client = new NamedPipeClientStream(
+                ".",
+                pipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous);
+            await client.ConnectAsync(3000);
+
+            var request = HardwareIpcProtocol.SerializeRequest(new HardwareServiceRequest(
+                HardwareIpcProtocol.CurrentVersion,
+                HardwareServiceCommand.GetSnapshot));
+            var requestBytes = Encoding.UTF8.GetBytes(request + "\n");
+            await client.WriteAsync(requestBytes);
+            await client.FlushAsync();
+
+            using var responseTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var responseJson = await HardwareIpcProtocol.ReadUtf8LineAsync(
+                client,
+                HardwareIpcProtocol.MaxResponseBytes,
+                responseTimeout.Token);
+            Assert.NotNull(responseJson);
+            var parsed = HardwareIpcProtocol.DeserializeResponse(responseJson!);
+            Assert.Equal(HardwareServiceAvailability.Available, parsed.Availability);
+            Assert.Equal("large-payload-test", parsed.ServiceVersion);
+            Assert.Equal(180, parsed.Sensors.Count);
+        }
+
+        try
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                await QueryAndAssertCompleteAsync();
+            }
+
+            await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => QueryAndAssertCompleteAsync()));
+        }
+        finally
+        {
+            shutdown.Cancel();
+            await runTask;
+            Assert.True(runTask.IsCompletedSuccessfully);
+        }
+    }
+
+    [Fact]
+    public async Task SnapshotState_WaitForDemand_ShouldCompleteImmediatelyWhileActive()
+    {
+        var state = new HardwareSnapshotState();
+        state.Update(CreateAvailableResponse() with { CapturedAtUtc = DateTimeOffset.UtcNow });
+        _ = state.GetSnapshot();
+
+        var waitTask = state.WaitForDemandAsync(CancellationToken.None);
+        Assert.True(waitTask.IsCompletedSuccessfully);
+        await waitTask;
+    }
+
     private static HardwareServiceSnapshotResponse CreateAvailableResponse() => new(
         HardwareIpcProtocol.CurrentVersion,
         HardwareServiceAvailability.Available,

@@ -25,7 +25,7 @@ public sealed class CpuMetricsReader : ICpuMetricsReader
         _readPerformanceUsage = performanceReader.ReadUsage;
         _readAsusTemperature = asusReader.ReadCpuPackageTemperature;
         _readLibreMetrics = libreReader.Read;
-        _ownedReaders = [performanceReader, libreReader];
+        _ownedReaders = [performanceReader, asusReader, libreReader];
     }
 
     public CpuMetricsReader(

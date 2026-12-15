@@ -64,6 +64,9 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
     private bool _isOfflineCache;
 
     [ObservableProperty]
+    private ModelRadarBoard _selectedBoard = ModelRadarBoard.Coding;
+
+    [ObservableProperty]
     private ModelRadarCategory _selectedCategory = ModelRadarCategory.Overall;
 
     [ObservableProperty]
@@ -94,29 +97,74 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
 
     public bool CanRefresh => IsEnabled && !IsRefreshing;
 
-    public bool IsOverallCategoryEnabled => Snapshot?.OverallTop.Count > 0;
+    public bool IsCodingBoardSelected => SelectedBoard == ModelRadarBoard.Coding;
 
-    public bool IsBackendCategoryEnabled => Snapshot?.BackendTop.Count > 0;
+    public bool IsAutonomousBoardSelected => SelectedBoard == ModelRadarBoard.AutonomousExecution;
 
-    public bool IsFrontendCategoryEnabled => Snapshot?.FrontendTop.Count > 0;
+    public bool HasAutonomousExecutionBoard =>
+        Snapshot?.AutonomousExecution is { OverallTop.Count: > 0 };
+
+    public bool UsesLegacyKnowledgeCategory =>
+        IsCodingBoardSelected &&
+        Snapshot != null &&
+        !Snapshot.UsesAutonomousDeliveryAxis &&
+        Snapshot.AutonomousDeliveryTop.Count == 0 &&
+        Snapshot.KnowledgeTop.Count > 0;
+
+    public bool IsOverallCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.OverallTop.Count > 0
+        : Snapshot?.OverallTop.Count > 0;
+
+    public bool IsAutonomousDeliveryCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.DeliveryTop.Count > 0
+        : UsesLegacyKnowledgeCategory
+            ? Snapshot?.KnowledgeTop.Count > 0
+            : Snapshot?.AutonomousDeliveryTop.Count > 0;
+
+    public bool IsBackendCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.ResilienceTop.Count > 0
+        : Snapshot?.BackendTop.Count > 0;
+
+    public bool IsFrontendCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.VerificationTop.Count > 0
+        : Snapshot?.FrontendTop.Count > 0;
 
     public bool IsKnowledgeCategoryEnabled => Snapshot?.KnowledgeTop.Count > 0;
 
-    public bool IsAestheticCategoryEnabled => Snapshot?.AestheticTop.Count > 0;
+    public bool IsAestheticCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.RiskHandlingTop.Count > 0
+        : Snapshot?.AestheticTop.Count > 0;
 
-    public bool IsMaintainabilityCategoryEnabled => Snapshot?.MaintainabilityTop.Count > 0;
+    public bool IsMaintainabilityCategoryEnabled => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.ExecutionEconomyTop.Count > 0
+        : Snapshot?.MaintainabilityTop.Count > 0;
 
-    public string ScoreBasisText => Snapshot == null ? string.Empty : L(
-        Snapshot.IsLegacySnapshot ? "ModelRadar.LegacyBasis" :
-        Snapshot.IsOutdatedPolicy ? "ModelRadar.OutdatedPolicyBasis" : "ModelRadar.FiveAxisBasis");
+    public string ScoreBasisText => Snapshot == null
+        ? string.Empty
+        : IsAutonomousBoardSelected
+            ? L("ModelRadar.AutonomousBasis")
+            : L(Snapshot.IsLegacySnapshot
+                ? "ModelRadar.LegacyBasis"
+                : Snapshot.IsOutdatedPolicy
+                    ? "ModelRadar.OutdatedPolicyBasis"
+                    : "ModelRadar.FiveAxisBasis");
 
-    public Uri FullRankingUri => ModelRadarLinkBuilder.BuildFullRankingUri(SelectedCategory);
+    public Uri FullRankingUri => IsAutonomousBoardSelected
+        ? ModelRadarLinkBuilder.BuildAutonomousRankingUri()
+        : ModelRadarLinkBuilder.BuildFullRankingUri(EffectiveCodingLinkCategory);
+
+    private ModelRadarCategory EffectiveCodingLinkCategory =>
+        SelectedCategory == ModelRadarCategory.AutonomousDelivery && UsesLegacyKnowledgeCategory
+            ? ModelRadarCategory.Knowledge
+            : SelectedCategory;
 
     public bool HasSnapshot => Snapshot != null;
 
     public bool HasNoSnapshot => Snapshot == null;
 
-    public bool HasOverallLeader => Snapshot?.OverallLeader != null;
+    public bool HasOverallLeader => IsAutonomousBoardSelected
+        ? Snapshot?.AutonomousExecution?.OverallLeader != null
+        : Snapshot?.OverallLeader != null;
 
     public bool HasValueRecommendation => Snapshot?.ValueRecommendation != null;
 
@@ -206,8 +254,7 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
                 return string.Empty;
             }
 
-            var lines = new List<string>();
-            lines.Add(ScoreBasisText);
+            var lines = new List<string> { ScoreBasisText };
             if (HasCompactRecommendations)
             {
                 lines.Add(CompactOverallText);
@@ -260,17 +307,31 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string PublishedText => Snapshot == null
-        ? string.Empty
-        : _localizationService.Format(
-            "ModelRadar.PublishedFormat",
-            Snapshot.PublishedAt.ToLocalTime().ToString("g", _localizationService.CurrentCulture));
+    public string PublishedText
+    {
+        get
+        {
+            if (Snapshot == null)
+            {
+                return string.Empty;
+            }
 
-    public string RankingDescription => Snapshot is { IsLegacySnapshot: true }
-        ? L("ModelRadar.LegacyRankingDescription")
-        : Snapshot is { IsOutdatedPolicy: true }
-            ? L("ModelRadar.OutdatedPolicyBasis")
-            : L("ModelRadar.RankingDescription");
+            var publishedAt = IsAutonomousBoardSelected && Snapshot.AutonomousExecution is { } ae
+                ? ae.PublishedAt
+                : Snapshot.PublishedAt;
+            return _localizationService.Format(
+                "ModelRadar.PublishedFormat",
+                publishedAt.ToLocalTime().ToString("g", _localizationService.CurrentCulture));
+        }
+    }
+
+    public string RankingDescription => IsAutonomousBoardSelected
+        ? L("ModelRadar.AutonomousRankingDescription")
+        : Snapshot is { IsLegacySnapshot: true }
+            ? L("ModelRadar.LegacyRankingDescription")
+            : Snapshot is { IsOutdatedPolicy: true }
+                ? L("ModelRadar.OutdatedPolicyBasis")
+                : L("ModelRadar.RankingDescription");
 
     internal bool IsAutomaticRefreshScheduled { get; private set; }
 
@@ -322,6 +383,7 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
                 IsOfflineCache = false;
                 Snapshot = null;
                 VisibleRankings = [];
+                SelectedBoard = ModelRadarBoard.Coding;
                 SelectedCategory = ModelRadarCategory.Overall;
                 var generation = ++_generation;
                 var cts = new CancellationTokenSource();
@@ -502,7 +564,14 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         Snapshot = snapshot;
         IsOfflineCache = false;
         State = snapshot.IsPending ? ModelRadarCacheState.Pending : state;
-        SelectedCategory = snapshot.IsPending && snapshot.BackendTop.Count > 0 ? ModelRadarCategory.Backend : SelectedCategory;
+        if (SelectedBoard == ModelRadarBoard.AutonomousExecution && !HasAutonomousExecutionBoard)
+        {
+            SelectedBoard = ModelRadarBoard.Coding;
+        }
+
+        SelectedCategory = snapshot.IsPending && snapshot.BackendTop.Count > 0 && IsCodingBoardSelected
+            ? ModelRadarCategory.Backend
+            : SelectedCategory;
         if (!IsCategoryEnabled(SelectedCategory))
         {
             SelectedCategory = Enum.GetValues<ModelRadarCategory>().FirstOrDefault(IsCategoryEnabled);
@@ -534,6 +603,31 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void SelectBoard(ModelRadarBoard board)
+    {
+        if (board == ModelRadarBoard.AutonomousExecution && !HasAutonomousExecutionBoard)
+        {
+            return;
+        }
+
+        if (SelectedBoard == board)
+        {
+            return;
+        }
+
+        SelectedBoard = board;
+        SelectedCategory = ModelRadarCategory.Overall;
+        if (!IsCategoryEnabled(SelectedCategory))
+        {
+            SelectedCategory = Enum.GetValues<ModelRadarCategory>().FirstOrDefault(IsCategoryEnabled);
+        }
+
+        NotifyCategoryEnablementChanged();
+        RefreshVisibleRankings();
+        RefreshPresentation();
+    }
+
+    [RelayCommand]
     private void SelectCategory(ModelRadarCategory category)
     {
         if (!IsCategoryEnabled(category))
@@ -549,6 +643,7 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
     private bool IsCategoryEnabled(ModelRadarCategory category) => category switch
     {
         ModelRadarCategory.Overall => IsOverallCategoryEnabled,
+        ModelRadarCategory.AutonomousDelivery => IsAutonomousDeliveryCategoryEnabled,
         ModelRadarCategory.Backend => IsBackendCategoryEnabled,
         ModelRadarCategory.Frontend => IsFrontendCategoryEnabled,
         ModelRadarCategory.Knowledge => IsKnowledgeCategoryEnabled,
@@ -559,30 +654,56 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
 
     private void RefreshVisibleRankings()
     {
-        VisibleRankings = Snapshot == null
-            ? []
-            : SelectedCategory switch
+        if (Snapshot == null)
+        {
+            VisibleRankings = [];
+            return;
+        }
+
+        if (IsAutonomousBoardSelected && Snapshot.AutonomousExecution is { } ae)
+        {
+            VisibleRankings = SelectedCategory switch
             {
-                ModelRadarCategory.Overall => Snapshot.OverallTop,
-                ModelRadarCategory.Backend => Snapshot.BackendTop,
-                ModelRadarCategory.Frontend => Snapshot.FrontendTop,
-                ModelRadarCategory.Knowledge => Snapshot.KnowledgeTop,
-                ModelRadarCategory.Aesthetic => Snapshot.AestheticTop,
-                ModelRadarCategory.Maintainability => Snapshot.MaintainabilityTop,
-                _ => []
+                ModelRadarCategory.Overall => ae.OverallTop,
+                ModelRadarCategory.AutonomousDelivery => ae.DeliveryTop,
+                ModelRadarCategory.Backend => ae.ResilienceTop,
+                ModelRadarCategory.Aesthetic => ae.RiskHandlingTop,
+                ModelRadarCategory.Frontend => ae.VerificationTop,
+                ModelRadarCategory.Maintainability => ae.ExecutionEconomyTop,
+                _ => ae.OverallTop
             };
+            return;
+        }
+
+        VisibleRankings = SelectedCategory switch
+        {
+            ModelRadarCategory.Overall => Snapshot.OverallTop,
+            ModelRadarCategory.AutonomousDelivery => UsesLegacyKnowledgeCategory
+                ? Snapshot.KnowledgeTop
+                : Snapshot.AutonomousDeliveryTop,
+            ModelRadarCategory.Backend => Snapshot.BackendTop,
+            ModelRadarCategory.Frontend => Snapshot.FrontendTop,
+            ModelRadarCategory.Knowledge => Snapshot.KnowledgeTop,
+            ModelRadarCategory.Aesthetic => Snapshot.AestheticTop,
+            ModelRadarCategory.Maintainability => Snapshot.MaintainabilityTop,
+            _ => []
+        };
     }
 
     private void RefreshPresentation()
     {
-        OverallDecision = Snapshot?.OverallLeader is { } leader
-            ? CreateDecisionCard(leader, leader.OverallScore, ModelRadarCategory.Overall)
+        var activeLeader = IsAutonomousBoardSelected
+            ? Snapshot?.AutonomousExecution?.OverallLeader
+            : Snapshot?.OverallLeader;
+        OverallDecision = activeLeader is { } leader
+            ? CreateDecisionCard(leader, leader.OverallScore, ModelRadarCategory.Overall, IsAutonomousBoardSelected)
             : null;
         ValueDecision = Snapshot?.ValueRecommendation is { } value
             ? CreateDecisionCard(
                 value,
                 Snapshot.IsPending ? value.BackendScore : value.OverallScore,
-                Snapshot.IsPending ? ModelRadarCategory.Backend : ModelRadarCategory.Overall)
+                Snapshot.IsPending ? ModelRadarCategory.Backend : ModelRadarCategory.Overall,
+                isAutonomousBoard: false)
             : null;
         VisibleRows = VisibleRankings.Select(CreateDisplayRow).ToArray();
 
@@ -590,10 +711,13 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasNoSnapshot));
         OnPropertyChanged(nameof(HasOverallLeader));
         OnPropertyChanged(nameof(HasValueRecommendation));
+        OnPropertyChanged(nameof(HasAutonomousExecutionBoard));
+        OnPropertyChanged(nameof(UsesLegacyKnowledgeCategory));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(PublishedText));
         OnPropertyChanged(nameof(RankingDescription));
         OnPropertyChanged(nameof(ScoreBasisText));
+        OnPropertyChanged(nameof(FullRankingUri));
         NotifyCompactSummaryChanged();
     }
 
@@ -645,8 +769,16 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
             ? entry.ReasoningEffort
             : entry.DisplayReasoningEffort);
 
-    private static string DisplayModel(ModelRadarEntry entry) => FormatDisplayModel(
-        string.IsNullOrWhiteSpace(entry.ModelDisplayName) ? entry.Model : entry.ModelDisplayName);
+    private static string DisplayModel(ModelRadarEntry entry)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.ModelDisplayName) &&
+            !string.Equals(entry.ModelDisplayName, entry.Model, StringComparison.Ordinal))
+        {
+            return entry.ModelDisplayName.Trim();
+        }
+
+        return FormatDisplayModel(entry.Model);
+    }
 
     private static string FormatDisplayModel(string value)
     {
@@ -714,6 +846,21 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         };
     }
 
+    private void NotifyCategoryEnablementChanged()
+    {
+        OnPropertyChanged(nameof(IsCodingBoardSelected));
+        OnPropertyChanged(nameof(IsAutonomousBoardSelected));
+        OnPropertyChanged(nameof(HasAutonomousExecutionBoard));
+        OnPropertyChanged(nameof(UsesLegacyKnowledgeCategory));
+        OnPropertyChanged(nameof(IsOverallCategoryEnabled));
+        OnPropertyChanged(nameof(IsAutonomousDeliveryCategoryEnabled));
+        OnPropertyChanged(nameof(IsBackendCategoryEnabled));
+        OnPropertyChanged(nameof(IsFrontendCategoryEnabled));
+        OnPropertyChanged(nameof(IsKnowledgeCategoryEnabled));
+        OnPropertyChanged(nameof(IsAestheticCategoryEnabled));
+        OnPropertyChanged(nameof(IsMaintainabilityCategoryEnabled));
+    }
+
     private void NotifyCompactSummaryChanged()
     {
         OnPropertyChanged(nameof(IsCompactSummaryVisible));
@@ -732,13 +879,67 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CompactToolTipText));
     }
 
-    private ModelRadarDecisionCard CreateDecisionCard(ModelRadarEntry entry, double? score, ModelRadarCategory category) =>
-        new()
+    private ModelRadarDecisionCard CreateDecisionCard(
+        ModelRadarEntry entry,
+        double? score,
+        ModelRadarCategory category,
+        bool isAutonomousBoard)
+    {
+        if (isAutonomousBoard)
+        {
+            var del = FormatScore(entry.AutonomousDeliveryScore);
+            var res = FormatScore(entry.BackendScore);
+            var risk = FormatScore(entry.AestheticScore);
+            var ver = FormatScore(entry.FrontendScore);
+            var eco = FormatScore(entry.MaintainabilityScore);
+            return new ModelRadarDecisionCard
+            {
+                ModelName = DisplayModel(entry),
+                ReasoningEffort = DisplayReasoningEffort(entry),
+                ScoreText = FormatOverallScore(score),
+                ToolTipText = CreateToolTip(entry, category, isAutonomousBoard: true),
+                ModelDetailUri = ModelRadarLinkBuilder.BuildModelDetailUri(
+                    entry.Model,
+                    entry.ReasoningEffort,
+                    ModelRadarCategory.AutonomousDelivery),
+                IsRecentHighlight = entry.IsRecentHighlight,
+                RecentHighlightText = entry.IsRecentHighlight ? L("ModelRadar.New") : string.Empty,
+                Dimensions =
+                [
+                    new(L("ModelRadar.AutonomousDeliveryCategory"), del),
+                    new(L("ModelRadar.ResilienceCategory"), res),
+                    new(L("ModelRadar.RiskHandlingCategory"), risk),
+                    new(L("ModelRadar.VerificationCategory"), ver),
+                    new(L("ModelRadar.ExecutionEconomyCategory"), eco)
+                ],
+                DimensionSummary = _localizationService.Format(
+                    "ModelRadar.AutonomousExecutionSummaryFormat",
+                    del,
+                    res,
+                    risk,
+                    ver,
+                    eco)
+            };
+        }
+
+        var usesAutonomousAxis = Snapshot?.UsesAutonomousDeliveryAxis == true ||
+                                 (entry.AutonomousDeliveryScore != null && entry.KnowledgeScore == null);
+        var middleLabel = usesAutonomousAxis
+            ? L("ModelRadar.AutonomousDeliveryCategory")
+            : L("ModelRadar.KnowledgeCategory");
+        var middleScore = usesAutonomousAxis
+            ? FormatScore(entry.AutonomousDeliveryScore)
+            : FormatScore(entry.KnowledgeScore);
+        var summaryKey = usesAutonomousAxis
+            ? "ModelRadar.AutonomousDimensionSummaryFormat"
+            : "ModelRadar.DimensionSummaryFormat";
+
+        return new ModelRadarDecisionCard
         {
             ModelName = DisplayModel(entry),
             ReasoningEffort = DisplayReasoningEffort(entry),
             ScoreText = Snapshot is { IsPending: true } ? FormatScore(score) : FormatOverallScore(score),
-            ToolTipText = CreateToolTip(entry, category),
+            ToolTipText = CreateToolTip(entry, category, isAutonomousBoard: false),
             ModelDetailUri = ModelRadarLinkBuilder.BuildModelDetailUri(entry.Model, entry.ReasoningEffort, category),
             IsRecentHighlight = entry.IsRecentHighlight,
             RecentHighlightText = entry.IsRecentHighlight ? L("ModelRadar.New") : string.Empty,
@@ -746,22 +947,26 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
             [
                 new(L("ModelRadar.BackendCategory"), FormatScore(entry.BackendScore)),
                 new(L("ModelRadar.FrontendCategory"), FormatScore(entry.FrontendScore)),
-                new(L("ModelRadar.KnowledgeCategory"), FormatScore(entry.KnowledgeScore)),
+                new(middleLabel, middleScore),
                 new(L("ModelRadar.AestheticCategory"), FormatScore(entry.AestheticScore)),
                 new(L("ModelRadar.MaintainabilityCategory"), FormatScore(entry.MaintainabilityScore))
             ],
             DimensionSummary = _localizationService.Format(
-                "ModelRadar.DimensionSummaryFormat",
+                summaryKey,
                 FormatScore(entry.BackendScore),
                 FormatScore(entry.FrontendScore),
-                FormatScore(entry.KnowledgeScore),
+                middleScore,
                 FormatScore(entry.AestheticScore),
                 FormatScore(entry.MaintainabilityScore))
         };
+    }
 
     private ModelRadarDisplayRow CreateDisplayRow(ModelRadarListItem item)
     {
         var entry = item.Entry;
+        var linkCategory = IsAutonomousBoardSelected
+            ? ModelRadarCategory.AutonomousDelivery
+            : EffectiveCodingLinkCategory;
         return new ModelRadarDisplayRow
         {
             Position = item.Position,
@@ -769,19 +974,65 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
             ReasoningEffort = DisplayReasoningEffort(entry),
             ScoreText = SelectedCategory == ModelRadarCategory.Overall ? FormatOverallScore(item.Score) : FormatScore(item.Score),
             DecisionTagsText = string.Join(" · ", entry.DecisionTags),
-            ToolTipText = CreateToolTip(entry, SelectedCategory),
-            ModelDetailUri = ModelRadarLinkBuilder.BuildModelDetailUri(entry.Model, entry.ReasoningEffort, SelectedCategory),
+            ToolTipText = CreateToolTip(entry, SelectedCategory, IsAutonomousBoardSelected),
+            ModelDetailUri = ModelRadarLinkBuilder.BuildModelDetailUri(entry.Model, entry.ReasoningEffort, linkCategory),
             IsRecentHighlight = entry.IsRecentHighlight,
             RecentHighlightText = entry.IsRecentHighlight ? L("ModelRadar.New") : string.Empty
         };
     }
 
-    private string CreateToolTip(ModelRadarEntry entry, ModelRadarCategory category)
+    private string CreateToolTip(ModelRadarEntry entry, ModelRadarCategory category, bool isAutonomousBoard)
     {
-        entry.Metrics.TryGetValue(category, out var metrics);
+        var tooltipLines = new List<string>
+        {
+            $"{entry.Model} / {entry.ReasoningEffort}"
+        };
+
+        if (!string.IsNullOrWhiteSpace(entry.ReleaseDate))
+        {
+            tooltipLines.Add($"{L("ModelRadar.ReleaseDate")}：{entry.ReleaseDate}");
+        }
+
+        tooltipLines.Add(ScoreBasisText);
+        tooltipLines.Add($"{L("ModelRadar.OverallScore")}：{FormatOverallScore(entry.OverallScore)}");
+
+        if (isAutonomousBoard)
+        {
+            tooltipLines.Add($"{L("ModelRadar.AutonomousDeliveryScore")}：{FormatScore(entry.AutonomousDeliveryScore)}");
+            tooltipLines.Add($"{L("ModelRadar.ResilienceScore")}：{FormatScore(entry.BackendScore)}");
+            tooltipLines.Add($"{L("ModelRadar.RiskHandlingScore")}：{FormatScore(entry.AestheticScore)}");
+            tooltipLines.Add($"{L("ModelRadar.VerificationScore")}：{FormatScore(entry.FrontendScore)}");
+            tooltipLines.Add($"{L("ModelRadar.ExecutionEconomyScore")}：{FormatScore(entry.MaintainabilityScore)}");
+
+            var axisLabel = category switch
+            {
+                ModelRadarCategory.AutonomousDelivery => L("ModelRadar.AutonomousDeliveryCategory"),
+                ModelRadarCategory.Backend => L("ModelRadar.ResilienceCategory"),
+                ModelRadarCategory.Aesthetic => L("ModelRadar.RiskHandlingCategory"),
+                ModelRadarCategory.Frontend => L("ModelRadar.VerificationCategory"),
+                ModelRadarCategory.Maintainability => L("ModelRadar.ExecutionEconomyCategory"),
+                _ => L("ModelRadar.OverallCategory")
+            };
+            tooltipLines.Add($"{L("ModelRadar.EvaluationAxis")}：{axisLabel}");
+            if (entry.TotalTurns is { } turns)
+            {
+                tooltipLines.Add($"{L("ModelRadar.TotalTurns")}：{turns}");
+            }
+            tooltipLines.Add($"{L("ModelRadar.Elapsed")}：{FormatElapsed(entry.ElapsedMilliseconds)}");
+            tooltipLines.Add($"{L("ModelRadar.ReferenceCost")}：{FormatReferenceCost(entry.EstimatedReferenceCostUsd)}");
+            tooltipLines.Add($"{L("ModelRadar.EvaluationSource")}：{(string.IsNullOrWhiteSpace(entry.ConnectionId) ? "--" : entry.ConnectionId)}");
+            tooltipLines.Add(L("ModelRadar.EvaluationMetricsNote"));
+            tooltipLines.Add(L("ModelRadar.PublicationTimingNote"));
+            return string.Join(Environment.NewLine, tooltipLines);
+        }
+
+        var metricLookupCategory = category == ModelRadarCategory.AutonomousDelivery && UsesLegacyKnowledgeCategory
+            ? ModelRadarCategory.Knowledge
+            : category;
+        entry.Metrics.TryGetValue(metricLookupCategory, out var metrics);
         var isLegacy = Snapshot is { IsLegacySnapshot: true } ||
                        Snapshot?.SchemaVersion.StartsWith("1.", StringComparison.Ordinal) == true;
-        if (metrics == null && category == ModelRadarCategory.Overall && isLegacy)
+        if (metrics == null && metricLookupCategory == ModelRadarCategory.Overall && isLegacy)
         {
             metrics = new ModelRadarMetrics(entry.ElapsedMilliseconds, entry.EstimatedReferenceCostUsd);
         }
@@ -792,23 +1043,29 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
         var decisionTagsText = entry.DecisionTags.Count == 0
             ? string.Empty
             : string.Join(" · ", entry.DecisionTags);
-        var tooltipLines = new List<string>
+
+        tooltipLines.Add($"{L("ModelRadar.BackendScore")}：{FormatScore(entry.BackendScore)}");
+        tooltipLines.Add($"{L("ModelRadar.FrontendScore")}：{FormatScore(entry.FrontendScore)}");
+        if (entry.AutonomousDeliveryScore != null || Snapshot?.UsesAutonomousDeliveryAxis == true)
         {
-            $"{entry.Model} / {entry.ReasoningEffort}",
-            ScoreBasisText,
-            $"{L("ModelRadar.OverallScore")}：{FormatOverallScore(entry.OverallScore)}",
-            $"{L("ModelRadar.BackendScore")}：{FormatScore(entry.BackendScore)}",
-            $"{L("ModelRadar.FrontendScore")}：{FormatScore(entry.FrontendScore)}",
-            $"{L("ModelRadar.KnowledgeScore")}：{FormatScore(entry.KnowledgeScore)}",
-            $"{L("ModelRadar.AestheticScore")}：{FormatScore(entry.AestheticScore)}",
-            $"{L("ModelRadar.MaintainabilityScore")}：{FormatScore(entry.MaintainabilityScore)}",
-            $"{L("ModelRadar.EvaluationAxis")}：{L($"ModelRadar.{category}Category")}",
-            $"{L("ModelRadar.Elapsed")}：{FormatElapsed(metrics?.ElapsedMilliseconds)}",
-            $"{L("ModelRadar.ReferenceCost")}：{FormatReferenceCost(metrics?.EstimatedReferenceCostUsd)}",
-            $"{L("ModelRadar.EvaluationSource")}：{evaluationSource}",
-            L("ModelRadar.EvaluationMetricsNote"),
-            L("ModelRadar.PublicationTimingNote")
-        };
+            tooltipLines.Add($"{L("ModelRadar.AutonomousDeliveryScore")}：{FormatScore(entry.AutonomousDeliveryScore)}");
+        }
+        if (entry.KnowledgeScore != null || Snapshot?.UsesAutonomousDeliveryAxis != true)
+        {
+            tooltipLines.Add($"{L("ModelRadar.KnowledgeScore")}：{FormatScore(entry.KnowledgeScore)}");
+        }
+        tooltipLines.Add($"{L("ModelRadar.AestheticScore")}：{FormatScore(entry.AestheticScore)}");
+        tooltipLines.Add($"{L("ModelRadar.MaintainabilityScore")}：{FormatScore(entry.MaintainabilityScore)}");
+
+        var evaluatedCategoryKey = metricLookupCategory == ModelRadarCategory.AutonomousDelivery
+            ? "ModelRadar.AutonomousDeliveryCategory"
+            : $"ModelRadar.{metricLookupCategory}Category";
+        tooltipLines.Add($"{L("ModelRadar.EvaluationAxis")}：{L(evaluatedCategoryKey)}");
+        tooltipLines.Add($"{L("ModelRadar.Elapsed")}：{FormatElapsed(metrics?.ElapsedMilliseconds)}");
+        tooltipLines.Add($"{L("ModelRadar.ReferenceCost")}：{FormatReferenceCost(metrics?.EstimatedReferenceCostUsd)}");
+        tooltipLines.Add($"{L("ModelRadar.EvaluationSource")}：{evaluationSource}");
+        tooltipLines.Add(L("ModelRadar.EvaluationMetricsNote"));
+        tooltipLines.Add(L("ModelRadar.PublicationTimingNote"));
         if (decisionTagsText.Length > 0)
             tooltipLines.Add(decisionTagsText);
 
@@ -904,18 +1161,22 @@ public partial class ModelRadarViewModel : ObservableObject, IDisposable
 
     partial void OnSnapshotChanged(ModelRadarSnapshot? value)
     {
-        OnPropertyChanged(nameof(IsOverallCategoryEnabled));
-        OnPropertyChanged(nameof(IsBackendCategoryEnabled));
-        OnPropertyChanged(nameof(IsFrontendCategoryEnabled));
-        OnPropertyChanged(nameof(IsKnowledgeCategoryEnabled));
-        OnPropertyChanged(nameof(IsAestheticCategoryEnabled));
-        OnPropertyChanged(nameof(IsMaintainabilityCategoryEnabled));
+        NotifyCategoryEnablementChanged();
         OnPropertyChanged(nameof(HasSnapshot));
         OnPropertyChanged(nameof(HasNoSnapshot));
         OnPropertyChanged(nameof(HasOverallLeader));
         OnPropertyChanged(nameof(HasValueRecommendation));
         OnPropertyChanged(nameof(PublishedText));
         NotifyCompactSummaryChanged();
+    }
+
+    partial void OnSelectedBoardChanged(ModelRadarBoard value)
+    {
+        NotifyCategoryEnablementChanged();
+        OnPropertyChanged(nameof(RankingDescription));
+        OnPropertyChanged(nameof(ScoreBasisText));
+        OnPropertyChanged(nameof(PublishedText));
+        OnPropertyChanged(nameof(FullRankingUri));
     }
 
     partial void OnSelectedCategoryChanged(ModelRadarCategory value)

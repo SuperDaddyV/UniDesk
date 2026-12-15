@@ -445,8 +445,8 @@ public sealed class VisualRefinementTests
                     var modelBounds = Bounds(model, root);
                     var scoreBounds = Bounds(score, root);
                     Assert.True(badgeBounds.Width > 0 && modelBounds.Width > 0);
-                    Assert.True(badgeBounds.Right <= modelBounds.Left + 0.5, $"Recent badge overlaps model name in {language}.");
-                    Assert.True(modelBounds.Right <= scoreBounds.Left + 0.5, $"Model name overlaps score in {language}.");
+                    Assert.True(modelBounds.Right <= badgeBounds.Left + 0.5, $"Model name overlaps trailing recent badge in {language}.");
+                    Assert.True(badgeBounds.Right <= scoreBounds.Left + 0.5, $"Recent badge overlaps score in {language}.");
                     Assert.True(scoreBounds.Right <= width + 0.5);
                     var naturalBadge = new FormattedText(recentText, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                         new Typeface(badge.FontFamily, badge.FontStyle, badge.FontWeight, badge.FontStretch), badge.FontSize, Brushes.White, 1);

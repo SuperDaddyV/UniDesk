@@ -4,7 +4,7 @@
     <Border x:Name="HardwareMonitorModule"
             Style="{StaticResource ModuleCardStyle}"
             Margin="0,0,0,6"
-            Padding="13,7,13,4"
+            Padding="13,7,13,5"
             VerticalAlignment="Top"
             ClipToBounds="True">
         <Grid>
@@ -45,7 +45,7 @@
                 </Grid.ColumnDefinitions>
     
                 <StackPanel Grid.Column="0"
-                            MinHeight="30"
+                            MinHeight="34"
                             VerticalAlignment="Top"
                             HorizontalAlignment="Center">
                     <TextBlock Text="{Binding SystemCpuUsageText}"
@@ -53,6 +53,7 @@
                                FontFamily="{DynamicResource BodyFontFamily}"
                                FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=13}"
                                FontWeight="SemiBold"
+                               Typography.NumeralAlignment="Tabular"
                                LineHeight="16"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
@@ -61,21 +62,50 @@
                                ToolTip="{Binding SystemCpuTemperatureToolTip}"
                                FontFamily="{DynamicResource BodyFontFamily}"
                                FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
+                               Typography.NumeralAlignment="Tabular"
                                LineHeight="12"
                                Margin="0,2,0,0"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <Border Width="44"
+                            Height="2"
+                            CornerRadius="1"
+                            Margin="0,4,0,1"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource GlassHighlightBrush}"
+                            ClipToBounds="True">
+                        <Border x:Name="CpuLoadBarFill"
+                                Width="{Binding CpuLoadBarWidth}"
+                                Height="2"
+                                CornerRadius="1"
+                                HorizontalAlignment="Left">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCpuLoadHigh}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsCpuLoadCritical}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                    </Border>
                 </StackPanel>
     
                 <StackPanel Grid.Column="1"
-                            MinHeight="30"
+                            MinHeight="34"
                             VerticalAlignment="Top"
                             HorizontalAlignment="Center">
                     <TextBlock Text="{Binding SystemMemoryUsageText}"
                                FontFamily="{DynamicResource BodyFontFamily}"
                                FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=13}"
                                FontWeight="SemiBold"
+                               Typography.NumeralAlignment="Tabular"
                                LineHeight="16"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
@@ -87,10 +117,37 @@
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <Border Width="44"
+                            Height="2"
+                            CornerRadius="1"
+                            Margin="0,4,0,1"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource GlassHighlightBrush}"
+                            ClipToBounds="True">
+                        <Border x:Name="MemoryLoadBarFill"
+                                Width="{Binding MemoryLoadBarWidth}"
+                                Height="2"
+                                CornerRadius="1"
+                                HorizontalAlignment="Left">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMemoryLoadHigh}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMemoryLoadCritical}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                    </Border>
                 </StackPanel>
     
                 <StackPanel Grid.Column="2"
-                            MinHeight="30"
+                            MinHeight="34"
                             VerticalAlignment="Top"
                             HorizontalAlignment="Center">
                     <TextBlock Text="{Binding SystemGpuUsageText}"
@@ -98,6 +155,7 @@
                                FontFamily="{DynamicResource BodyFontFamily}"
                                FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=13}"
                                FontWeight="SemiBold"
+                               Typography.NumeralAlignment="Tabular"
                                LineHeight="16"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
@@ -106,11 +164,39 @@
                                ToolTip="{Binding SystemGpuTemperatureToolTip}"
                                FontFamily="{DynamicResource BodyFontFamily}"
                                FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
+                               Typography.NumeralAlignment="Tabular"
                                LineHeight="12"
                                Margin="0,2,0,0"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <Border Width="44"
+                            Height="2"
+                            CornerRadius="1"
+                            Margin="0,4,0,1"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource GlassHighlightBrush}"
+                            ClipToBounds="True">
+                        <Border x:Name="GpuLoadBarFill"
+                                Width="{Binding GpuLoadBarWidth}"
+                                Height="2"
+                                CornerRadius="1"
+                                HorizontalAlignment="Left">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGpuLoadHigh}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsGpuLoadCritical}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                    </Border>
                 </StackPanel>
             </Grid>
     
@@ -160,6 +246,7 @@
                                    LineHeight="14"
                                    LineStackingStrategy="BlockLineHeight"
                                    Margin="0"
+                                   Typography.NumeralAlignment="Tabular"
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
@@ -195,6 +282,7 @@
                                    LineHeight="14"
                                    LineStackingStrategy="BlockLineHeight"
                                    Margin="0"
+                                   Typography.NumeralAlignment="Tabular"
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource PrimaryTextBrush}"/>

@@ -117,10 +117,10 @@ UniDesk 适合希望桌面保持清爽，但又想快速查看信息、打开常
 
 ## 📦 安装与使用
 
-`v2.2.4` 正式安装包的官方分发入口是 [v2.2.4 GitHub Release](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.4)。该版本采用仅适用于此精确版本的未签名正式发布例外；安装包为 `Authenticode: NotSigned`，Windows 可能显示 SmartScreen 或企业策略提示。请从官方 Release 下载并核对 SHA-256。安装包文件名为：
+`v2.2.5` 正式安装包的官方分发入口是 [v2.2.5 GitHub Release](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.5)。该版本采用仅适用于此精确版本的未签名正式发布例外；安装包为 `Authenticode: NotSigned`，Windows 可能显示 SmartScreen 或企业策略提示。请从官方 Release 下载并核对 SHA-256。安装包文件名为：
 
 ```powershell
-UniDesk_Setup_2.2.4.exe
+UniDesk_Setup_2.2.5.exe
 ```
 
 建议安装或升级前先退出正在运行的 UniDesk。
@@ -159,10 +159,10 @@ dotnet run --project UniDesk\UniDesk.csproj
 从干净工作区构建本地未签名候选包：
 
 ```powershell
-.\scripts\Build-Release.ps1 -Version 2.2.4
+.\scripts\Build-Release.ps1 -Version 2.2.5
 ```
 
-脚本会将主程序、硬件服务和修复工具发布到全新的版本目录，再从这些确定输入编译安装包。干净工作区生成的未签名 `v2.2.4` 制品必须通过 `Test-UnsignedReleaseReadiness.ps1`，完成适用人工矩阵并由项目所有者最终批准后才能公开；SignPath 签名工作流继续保留给未来签名版本，且不会自动创建 GitHub Release。
+脚本会将主程序、硬件服务和修复工具发布到全新的版本目录，再从这些确定输入编译安装包。干净工作区生成的未签名 `v2.2.5` 制品必须通过 `Test-UnsignedReleaseReadiness.ps1`，完成适用人工矩阵并由项目所有者最终批准后才能公开；SignPath 签名工作流继续保留给未来签名版本，且不会自动创建 GitHub Release。
 
 ## 🧰 技术栈
 
@@ -184,7 +184,7 @@ UniDesk 优先使用本地存储，用户数据保存在本机。当前主要数
 
 ## Code signing policy
 
-公开发布包遵循[代码签名政策](CODE_SIGNING_POLICY.md)和[隐私政策](PRIVACY.md)。`v2.2.4` 采用单独批准、仅适用于该精确版本的未签名正式版例外：必须来自精确公开提交，通过人工、完整载荷和 SHA-256 校验，并清晰标注 `Authenticode: NotSigned` 及 Windows 可能显示的 SmartScreen／企业策略提示。
+公开发布包遵循[代码签名政策](CODE_SIGNING_POLICY.md)和[隐私政策](PRIVACY.md)。`v2.2.5` 采用单独批准、仅适用于该精确版本的未签名正式版例外：必须来自精确公开提交，通过人工、完整载荷和 SHA-256 校验，并清晰标注 `Authenticode: NotSigned` 及 Windows 可能显示的 SmartScreen／企业策略提示。
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
@@ -192,10 +192,11 @@ Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
 当前版本已补充以下能力：
 
-- 模型雷达更新为综合最高与六类 Top 5，每模型保留最佳档位；首位单行显示，移除性价比推荐。
-- 展开与收起分别配置模块显示内容，收起高度随组合调整；优化标题、硬件间距和快捷文本对齐。
-- 修复托盘菜单 DPI 定位、退出保存死锁，升级时先请求正常关闭，拒绝或超时则停止替换文件。
-- 本版最终安装包的手动安装／升级／卸载、多屏及提权场景未验证，详见[发布测试矩阵](docs/release-test-matrix-2.2.4.md)。
+- 底层轻量化与休眠减负：托盘隐藏与锁屏自动暂停轮询、硬件服务 15 秒空闲休眠及大载荷零截断管道、移除 32.3 MB 嵌入中文字体（安装包瘦身至约 111 MB）。
+- 模型雷达升级 ModelDial v3 编程／执行双榜切换、`ETag / 304` 零下载刷新、紧凑本地缓存、新测徽标后置对齐与单行底栏。
+- 新增 Windows 11 原生 DWM 圆角磨砂毛玻璃（可在外观设置实时开关）、对角光学高光描边、半透明细胶囊滚动条、等宽数字排版与硬件 `2px` 极细负载条。
+- 全面升级高频交互：全局搜索方向键导航与精确高亮、待办回车速记与逾期警示、非模态快速便签、快捷文本悬停操作、快捷方式网址导入以及主面板边缘磁吸与侧边调宽。
+- 本版最终安装包的手动安装／升级／卸载、多屏及提权场景未验证，详见[发布测试矩阵](docs/release-test-matrix-2.2.5.md)。
 - 模块管理支持显示 / 隐藏和排序。
 - 新增快捷方式拖拽添加与自由排序。
 - 新增快速便签：支持多条便签、自动保存、置顶和复制。

@@ -12,8 +12,19 @@ public partial class HardwareMonitorViewModel : ObservableObject, IDisposable
     private SystemMetricsSnapshot? _lastSnapshot;
     private bool _disposed;
 
+    public const double LoadBarTrackWidth = 44.0;
+
     [ObservableProperty]
     private string _systemCpuUsageText = "--";
+
+    [ObservableProperty]
+    private double _cpuLoadBarWidth;
+
+    [ObservableProperty]
+    private bool _isCpuLoadHigh;
+
+    [ObservableProperty]
+    private bool _isCpuLoadCritical;
 
     [ObservableProperty]
     private string _systemCpuTemperatureText = "CPU --℃";
@@ -25,7 +36,25 @@ public partial class HardwareMonitorViewModel : ObservableObject, IDisposable
     private string _systemMemoryUsageText = "--";
 
     [ObservableProperty]
+    private double _memoryLoadBarWidth;
+
+    [ObservableProperty]
+    private bool _isMemoryLoadHigh;
+
+    [ObservableProperty]
+    private bool _isMemoryLoadCritical;
+
+    [ObservableProperty]
     private string _systemGpuUsageText = "--";
+
+    [ObservableProperty]
+    private double _gpuLoadBarWidth;
+
+    [ObservableProperty]
+    private bool _isGpuLoadHigh;
+
+    [ObservableProperty]
+    private bool _isGpuLoadCritical;
 
     [ObservableProperty]
     private string _systemGpuTemperatureText = "GPU --℃";
@@ -97,10 +126,23 @@ public partial class HardwareMonitorViewModel : ObservableObject, IDisposable
     {
         _lastSnapshot = metrics;
         SystemCpuUsageText = FormatPercent(metrics.CpuUsage);
+        CpuLoadBarWidth = ComputeLoadBarWidth(metrics.CpuUsage);
+        IsCpuLoadCritical = IsCriticalLoad(metrics.CpuUsage, metrics.CpuTemperature);
+        IsCpuLoadHigh = !IsCpuLoadCritical && IsHighLoad(metrics.CpuUsage, metrics.CpuTemperature);
+
         SystemCpuTemperatureText = FormatTemperature("CPU", metrics.CpuTemperature);
         SystemCpuTemperatureValueText = FormatTemperatureValue(metrics.CpuTemperature);
+
         SystemMemoryUsageText = FormatPercent(metrics.MemoryUsage);
+        MemoryLoadBarWidth = ComputeLoadBarWidth(metrics.MemoryUsage);
+        IsMemoryLoadCritical = IsCriticalLoad(metrics.MemoryUsage, temperature: null);
+        IsMemoryLoadHigh = !IsMemoryLoadCritical && IsHighLoad(metrics.MemoryUsage, temperature: null);
+
         SystemGpuUsageText = FormatPercent(metrics.GpuUsage);
+        GpuLoadBarWidth = ComputeLoadBarWidth(metrics.GpuUsage);
+        IsGpuLoadCritical = IsCriticalLoad(metrics.GpuUsage, metrics.GpuTemperature);
+        IsGpuLoadHigh = !IsGpuLoadCritical && IsHighLoad(metrics.GpuUsage, metrics.GpuTemperature);
+
         SystemGpuTemperatureText = FormatTemperature("GPU", metrics.GpuTemperature);
         SystemGpuTemperatureValueText = FormatTemperatureValue(metrics.GpuTemperature);
         SystemNetworkReceivedText = FormatSpeed(metrics.NetworkReceivedBytesPerSecond);
@@ -165,6 +207,30 @@ public partial class HardwareMonitorViewModel : ObservableObject, IDisposable
             Apply(_lastSnapshot);
         }
     }
+
+    private static double ComputeLoadBarWidth(double? usagePercent)
+    {
+        if (!usagePercent.HasValue || !double.IsFinite(usagePercent.Value))
+        {
+            return 0;
+        }
+
+        var clamped = Math.Clamp(usagePercent.Value, 0, 100);
+        if (clamped <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Max(2.0, Math.Round(clamped / 100.0 * LoadBarTrackWidth, 1));
+    }
+
+    private static bool IsHighLoad(double? usagePercent, double? temperature) =>
+        (usagePercent.HasValue && usagePercent.Value >= 85) ||
+        (temperature.HasValue && temperature.Value >= 82);
+
+    private static bool IsCriticalLoad(double? usagePercent, double? temperature) =>
+        (usagePercent.HasValue && usagePercent.Value >= 95) ||
+        (temperature.HasValue && temperature.Value >= 90);
 
     private static string FormatPercent(double? value) => value.HasValue ? $"{value.Value:0}%" : "--";
 

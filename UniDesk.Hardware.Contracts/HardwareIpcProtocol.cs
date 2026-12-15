@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 
@@ -70,6 +71,7 @@ public static class HardwareIpcProtocol
     public const int MaxResponseBytes = 256 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static string SerializeRequest(HardwareServiceRequest request) =>
         JsonSerializer.Serialize(request, JsonOptions);
@@ -122,33 +124,60 @@ public static class HardwareIpcProtocol
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBytes);
-        var bytes = new byte[maximumBytes];
-        var count = 0;
-        var oneByte = new byte[1];
-        while (true)
-        {
-            var read = await stream.ReadAsync(oneByte.AsMemory(), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                return count == 0 ? null : DecodeUtf8(bytes.AsSpan(0, count));
-            }
 
-            if (oneByte[0] == (byte)'\n')
+        var chunkSize = Math.Clamp(maximumBytes, 256, 16 * 1024);
+        var chunk = ArrayPool<byte>.Shared.Rent(chunkSize);
+        var bufferCapacity = Math.Min(maximumBytes, 16 * 1024);
+        var buffer = ArrayPool<byte>.Shared.Rent(bufferCapacity);
+        var count = 0;
+
+        try
+        {
+            while (true)
             {
-                if (count > 0 && bytes[count - 1] == (byte)'\r')
+                var readCount = Math.Min(chunk.Length, maximumBytes - count + 1);
+                var read = await stream.ReadAsync(chunk.AsMemory(0, readCount), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
                 {
-                    count--;
+                    return count == 0 ? null : DecodeUtf8(buffer.AsSpan(0, count));
                 }
 
-                return DecodeUtf8(bytes.AsSpan(0, count));
-            }
+                var span = chunk.AsSpan(0, read);
+                var newlineIndex = span.IndexOf((byte)'\n');
+                var copyLength = newlineIndex >= 0 ? newlineIndex : read;
 
-            if (count == bytes.Length)
-            {
-                throw new InvalidDataException("The hardware service frame exceeds the size limit.");
-            }
+                if (count + copyLength > maximumBytes)
+                {
+                    throw new InvalidDataException("The hardware service frame exceeds the size limit.");
+                }
 
-            bytes[count++] = oneByte[0];
+                if (count + copyLength > buffer.Length)
+                {
+                    var nextCapacity = Math.Min(maximumBytes, Math.Max(buffer.Length * 2, count + copyLength));
+                    var nextBuffer = ArrayPool<byte>.Shared.Rent(nextCapacity);
+                    buffer.AsSpan(0, count).CopyTo(nextBuffer);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    buffer = nextBuffer;
+                }
+
+                span[..copyLength].CopyTo(buffer.AsSpan(count));
+                count += copyLength;
+
+                if (newlineIndex >= 0)
+                {
+                    if (count > 0 && buffer[count - 1] == (byte)'\r')
+                    {
+                        count--;
+                    }
+
+                    return DecodeUtf8(buffer.AsSpan(0, count));
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(chunk);
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
@@ -156,7 +185,7 @@ public static class HardwareIpcProtocol
     {
         try
         {
-            return new UTF8Encoding(false, true).GetString(bytes);
+            return StrictUtf8.GetString(bytes);
         }
         catch (DecoderFallbackException ex)
         {

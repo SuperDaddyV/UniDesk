@@ -77,6 +77,15 @@
                          Text="{Binding DisplayTitle, UpdateSourceTrigger=PropertyChanged}"
                          MaxLength="20" Margin="0,0,0,16"/>
 
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,12,0" Text="{DynamicResource Settings.FrostedGlass}"
+                               Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Column="1" MinWidth="28" MinHeight="28" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="{DynamicResource Settings.FrostedGlass}"
+                              HorizontalAlignment="Right" IsChecked="{Binding FrostedGlassEnabled}"/>
+                </Grid>
+
                 <Grid Margin="0,0,0,4">
                     <TextBlock Text="{DynamicResource Settings.WindowOpacity}" Style="{StaticResource GlassSettingLabelStyle}"/>
                     <TextBlock Text="{Binding WindowOpacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"

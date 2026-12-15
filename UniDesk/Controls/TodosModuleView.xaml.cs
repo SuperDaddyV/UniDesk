@@ -26,6 +26,20 @@ public partial class TodosModuleView : UserControl
         e.Handled = true;
     }
 
+    private void QuickAddTodoBox_OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not TodosViewModel viewModel)
+        {
+            return;
+        }
+
+        if (viewModel.QuickAddTodoCommand.CanExecute(null))
+        {
+            viewModel.QuickAddTodoCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void TodoCheck_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: TodoItem todo } ||
@@ -101,7 +115,7 @@ public partial class TodosModuleView : UserControl
         var current = source;
         while (current != null)
         {
-            if (current is FrameworkElement { Tag: "TodoCheck" } or Button) return true;
+            if (current is FrameworkElement { Tag: "TodoCheck" } or Button or TextBox) return true;
             current = VisualTreeHelper.GetParent(current);
         }
 

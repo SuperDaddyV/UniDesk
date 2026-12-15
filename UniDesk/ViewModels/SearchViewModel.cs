@@ -38,6 +38,9 @@ public partial class SearchViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isSearching;
 
+    [ObservableProperty]
+    private SearchResultItem? _selectedResult;
+
     public ObservableCollection<SearchResultGroupViewModel> Groups { get; } = new();
 
     public event EventHandler? FocusRequested;
@@ -64,8 +67,31 @@ public partial class SearchViewModel : ObservableObject, IDisposable
     private void Close()
     {
         IsOpen = false;
+        SelectedResult = null;
         _debouncer.Cancel();
         CancelCurrentSearch();
+    }
+
+    public void MoveSelection(int delta)
+    {
+        var allItems = Groups.SelectMany(group => group.Items).ToList();
+        if (allItems.Count == 0)
+        {
+            SelectedResult = null;
+            return;
+        }
+
+        var currentIndex = SelectedResult == null ? -1 : allItems.IndexOf(SelectedResult);
+        var nextIndex = currentIndex < 0
+            ? (delta >= 0 ? 0 : allItems.Count - 1)
+            : (currentIndex + delta + allItems.Count) % allItems.Count;
+        SelectedResult = allItems[nextIndex];
+    }
+
+    public Task ActivateSelectedAsync()
+    {
+        var target = SelectedResult ?? Groups.FirstOrDefault()?.Items.FirstOrDefault();
+        return ActivateResult(target);
     }
 
     [RelayCommand]
@@ -91,6 +117,7 @@ public partial class SearchViewModel : ObservableObject, IDisposable
         {
             _searchVersion++;
             Groups.Clear();
+            SelectedResult = null;
             StatusText = L("Search.Prompt");
             IsSearching = false;
             _debouncer.Cancel();
@@ -137,6 +164,7 @@ public partial class SearchViewModel : ObservableObject, IDisposable
                 }
             }
 
+            SelectedResult = Groups.FirstOrDefault()?.Items.FirstOrDefault();
             StatusText = Groups.Count == 0 ? L("Search.Empty") : string.Empty;
         }
         catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)

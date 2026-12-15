@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using UniDesk.Helpers;
@@ -140,6 +141,75 @@ public partial class ShortcutsViewModel : ObservableObject
         }
     
         _ = AddFromPathsAsync([folderDialog.FolderName]);
+    }
+
+    [RelayCommand]
+    private void AddShortcutFromClipboardUrl()
+    {
+        CloseShortcutAddMenus();
+        try
+        {
+            var text = Clipboard.ContainsText() ? Clipboard.GetText()?.Trim() : null;
+            if (!ShortcutPathHelper.TryParseSupportedHttpUri(text, out var uri) || uri == null)
+            {
+                _notificationService.ShowWarningMessage(L("Shortcut.AddFailed"));
+                return;
+            }
+
+            _ = AddFromPathsAsync([uri.AbsoluteUri]);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ShortcutsViewModel.AddShortcutFromClipboardUrl");
+            _notificationService.ShowWarningMessage(L("Shortcut.AddFailed"));
+        }
+    }
+
+    [RelayCommand]
+    private void OpenShortcutLocation(ShortcutItem? shortcut)
+    {
+        if (shortcut == null || string.IsNullOrWhiteSpace(shortcut.Path))
+        {
+            return;
+        }
+
+        try
+        {
+            if (ShortcutPathHelper.TryParseSupportedHttpUri(shortcut.Path, out var uri) && uri != null)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = uri.AbsoluteUri,
+                    UseShellExecute = true
+                });
+                return;
+            }
+
+            var expanded = Environment.ExpandEnvironmentVariables(shortcut.Path);
+            if (Directory.Exists(expanded))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"\"{expanded}\"",
+                    UseShellExecute = true
+                });
+            }
+            else if (File.Exists(expanded))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{expanded}\"",
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ShortcutsViewModel.OpenShortcutLocation");
+            _notificationService.ShowWarningMessage(L("Common.OperationFailed"));
+        }
     }
     
     [RelayCommand]
@@ -315,6 +385,11 @@ public partial class ShortcutsViewModel : ObservableObject
     
     private static string NormalizeShortcutPath(string path)
     {
+        if (ShortcutPathHelper.TryParseSupportedHttpUri(path, out var uri) && uri != null)
+        {
+            return uri.AbsoluteUri;
+        }
+
         try
         {
             var expanded = Environment.ExpandEnvironmentVariables(path).Trim();

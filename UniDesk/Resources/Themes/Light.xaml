@@ -16,11 +16,11 @@
     <Color x:Key="AccentSoftColor">#3DEEE2FF</Color>
     <Color x:Key="FocusRingColor">#CCEEE2FF</Color>
     <Color x:Key="DividerColor">#3DEEE2FF</Color>
-    <Color x:Key="SuccessColor">#FF36865A</Color>
-    <Color x:Key="WarningColor">#FF9A6700</Color>
-    <Color x:Key="DangerColor">#FFC43D4B</Color>
+    <Color x:Key="SuccessColor">#FF5FD08F</Color>
+    <Color x:Key="WarningColor">#FFF6BD60</Color>
+    <Color x:Key="DangerColor">#FFEF5366</Color>
     <Color x:Key="DangerForegroundColor">#FFFFFFFF</Color>
-    <Color x:Key="ErrorColor">#FFC43D4B</Color>
+    <Color x:Key="ErrorColor">#FFEF5366</Color>
     <Color x:Key="NoteBackgroundColor">#FFFFF4D6</Color>
     <Color x:Key="NoteTextColor">#FF3D3D3D</Color>
     <Color x:Key="GlassHighlightColor">#26FFFFFF</Color>

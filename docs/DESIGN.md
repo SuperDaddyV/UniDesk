@@ -1,7 +1,7 @@
 # UniDesk 设计文档
 
-**版本**: 2.2.4
-**最后更新**: 2026年11月4日
+**版本**: 2.2.5
+**最后更新**: 2026年12月15日
 **项目**: UniDesk - Windows 桌面侧边助手应用
 
 ---
@@ -23,6 +23,23 @@
 ---
 
 ## 系统概述
+
+### 2026-12-15 轻量化运行时优化、ModelDial v3 雷达重构与全模块交互精修
+
+- **低资源占用与后台休眠架构**：
+  - 命名管道 IPC `ReadUtf8LineAsync` 改为基于 `ArrayPool<byte>.Shared` 的 16 KB 块缓冲读取，消除逐字节 `NtReadFile` 系统调用风暴与 256 KB 大对象堆瞬时分配；`HardwarePipeServer` 复用服务端管道实例与缓存 `PipeSecurity`。
+  - `UniDeskHardwareService` 引入快照序列化缓存与 15 秒无请求自动休眠（`WaitForDemandAsync`），主面板隐藏到系统托盘或系统锁屏（`SessionLock`）时自动暂停主进程硬件监控、时钟天气与模型雷达轮询，并在锁屏或禁用历史时卸载剪贴板监听器（`RemoveClipboardFormatListener`），解锁或重新显示时即时按需唤醒采样。
+  - CPU 兼容读取改用零句柄 Win32 `GetSystemTimes` 替代高开销 `PerformanceCounter`；补齐 ASUS `AtkACPI`、AMD `ADL2` 及 WMI 传感器对象的确定性释放；缓存 GPU Engine 实例正则解析与可用网卡列表；时钟对齐整分唤醒并缓存当日公历／农历字符串；启动自启同步移出 UI 首屏线程并避免重复拉起 `schtasks.exe`；和风天气地理编码缓存并改为 `now`／`3d`／`airquality` 三接口 `Task.WhenAll` 并行请求。
+- **体积瘦身与资源解码控制**：
+  - `UniDesk.HardwareService` 与 `UniDesk.HardwareRepair` 目标框架收敛为 `net10.0-windows`（移除未使用的 Windows WinRT SDK 载荷），三组件统一限定 `SatelliteResourceLanguages` 为 `en;zh-Hans;ja;es`。
+  - 主程序移除内嵌的 32.3 MB `SourceHanSansSC` 字体资源，西文与数字保留轻量 `Inter`／`JetBrains Mono`，中文统一回退至 Windows 原生硬件加速的 `Microsoft YaHei UI`；快捷方式图标引入 64px 缩略解码与并发内存缓存。
+- **ModelDial v3 模型雷达全面重构**：
+  - 响应体积上限提升至 8 MiB，本地缓存升级为 `cacheVersion = 2` 紧凑已解析快照（`< 25 KB`，向下兼容 v1 缓存读取）并支持 `ETag`／`If-None-Match` `HTTP 304 Not Modified` 零下载刷新。
+  - 适配 ModelDial 最新 `mainline` 五维编程评测策略（后端、前端、自主交付 `mainline_closure_score`、视觉审美、可维护性），兼容 `knowledge_score` 为空的新模型及旧版五维／三维快照回退；保留官方 `displayNames` 原生大小写与格式，支持 `complete` 与 `estimated` 参考成本口径、顶层 `newModelIds` 新测标记及 `modelReleaseDates` 发布日期提示。
+  - 复用同一 `overview.json` 中的 `autonomousExecution` 数据提供「编程／执行」双榜切换（含交付、韧性、风险处理、验证、执行经济性五子维与执行轮次提示），无需额外网络请求；官方归属与跳转白名单同步至 `/leaderboard/coding`（`axis=mainline_closure`）、`/leaderboard/intelligence`、`/subscriptions`、`/models/...` 与 `/data-license`。
+- **视觉质感与高频效率交互精修**：
+  - 修复 `Light.xaml` 毛玻璃语义状态色（`Success`／`Warning`／`Danger`）对比度，新增圆角胶囊拨动开关默认 `CheckBox` 样式、对话框按钮悬停／按压反馈及当前语言芯片高亮。
+  - 全局搜索支持上下方向键循环选定与回车直接激活；待办新增行内回车速记、逾期红色警示、一键清理已完成、右键菜单及紧凑模式直接点击完成；万年历支持点击外部自动收起与一键回到今天，天气区支持右键手动刷新；快速便签改为非模态独立窗口防重激活并支持悬停一键复制；快捷文本侧栏展示扩容至 15 条、去重管理按钮并增加悬停快捷操作；快捷方式支持 `http(s)://` 网址拖放／剪贴板导入及右键打开所在位置／删除；主窗口支持拖拽释放自动边缘磁吸与未锁定时左右边缘直接拖动调宽。
 
 ### 2026-10-15 v2.2.3 公开发布边界
 

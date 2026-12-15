@@ -13,16 +13,25 @@ namespace UniDesk.ViewModels;
 
 public partial class TimeWeatherViewModel : ObservableObject, IDisposable
 {
+    private static readonly ChineseLunisolarCalendar SharedLunarCalendar = new();
+    private static readonly string[] LunarStems = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+    private static readonly string[] LunarBranches = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+    private static readonly string[] LunarMonths = ["", "正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
+
     private readonly IClockService _clockService;
     private readonly IWeatherService _weatherService;
     private readonly INotificationService _notificationService;
     private readonly ILocalizationService _localizationService;
     private readonly DispatcherTimer _weatherRefreshTimer;
+    private readonly bool _allowWeatherTimer;
     private readonly object _weatherRefreshLock = new();
     private CancellationTokenSource? _weatherRefreshCts;
     private int _weatherRefreshGeneration;
     private DateTime _calendarDisplayMonth = DateTime.Today;
     private DateTime _calendarSelectedDate = DateTime.Today;
+    private DateTime _cachedClockDate = DateTime.MinValue;
+    private string _cachedClockLanguage = string.Empty;
+    private bool _isEnabled = true;
     private bool _disposed;
 
     [ObservableProperty] private string _clockTimeText = "--:--";
@@ -51,7 +60,38 @@ public partial class TimeWeatherViewModel : ObservableObject, IDisposable
     public IReadOnlyList<string> CalendarWeekdayLabels =>
         CalendarDayBuilder.GetWeekdayLabels(_localizationService.CurrentLanguage);
     public ObservableCollection<CalendarDayItem> CalendarDays { get; } = [];
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (_isEnabled == value)
+            {
+                return;
+            }
+
+            _isEnabled = value;
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                _clockService.Start();
+                UpdateClockText();
+                if (_allowWeatherTimer)
+                {
+                    _weatherRefreshTimer.Start();
+                }
+            }
+            else
+            {
+                _clockService.Stop();
+                _weatherRefreshTimer.Stop();
+            }
+        }
+    }
 
     public TimeWeatherViewModel(
         IClockService clockService,
@@ -72,6 +112,7 @@ public partial class TimeWeatherViewModel : ObservableObject, IDisposable
         RefreshCalendarDays();
 
         _weatherRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _allowWeatherTimer = startWeatherTimer;
         _weatherRefreshTimer.Tick += WeatherRefreshTimer_OnTick;
         if (startWeatherTimer) _weatherRefreshTimer.Start();
         if (initializeWeather) _ = InitializeAsync();
@@ -90,12 +131,36 @@ public partial class TimeWeatherViewModel : ObservableObject, IDisposable
         {
             var now = _clockService.CurrentTime;
             ClockTimeText = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+            var currentLanguage = _localizationService.CurrentLanguage;
+            var dateChanged = _cachedClockDate != now.Date ||
+                              !string.Equals(_cachedClockLanguage, currentLanguage, StringComparison.Ordinal);
+            if (!dateChanged)
+            {
+                return;
+            }
+
+            var previousDate = _cachedClockDate;
+            _cachedClockDate = now.Date;
+            _cachedClockLanguage = currentLanguage;
+
             ClockDateText = FormatDateText(now);
-            ClockShortDateText = _localizationService.CurrentLanguage == "zh-CN"
+            ClockShortDateText = currentLanguage == "zh-CN"
                 ? $"{now:yyyy/MM/dd} {ToChineseDayOfWeek(now.DayOfWeek).Replace("星期", "周", StringComparison.Ordinal)}"
                 : now.ToString("yyyy/MM/dd ddd", _localizationService.CurrentCulture);
             ClockLunarText = IsChineseLanguage ? ToChineseLunarText(now) : string.Empty;
-            if (_calendarSelectedDate.Date == now.Date)
+
+            if (previousDate != DateTime.MinValue && previousDate != now.Date)
+            {
+                if (_calendarSelectedDate.Date == previousDate)
+                {
+                    _calendarSelectedDate = now.Date;
+                    _calendarDisplayMonth = new DateTime(now.Year, now.Month, 1);
+                }
+
+                RefreshCalendarDays();
+            }
+            else if (_calendarSelectedDate.Date == now.Date)
             {
                 CalendarSelectedDetailText = BuildCalendarSelectedDetail(now.Date);
             }
@@ -148,37 +213,30 @@ public partial class TimeWeatherViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var calendar = new ChineseLunisolarCalendar();
-            var lunarYear = calendar.GetYear(date);
-            var lunarMonth = calendar.GetMonth(date);
-            var lunarDay = calendar.GetDayOfMonth(date);
-            var leapMonth = calendar.GetLeapMonth(lunarYear);
+            var lunarYear = SharedLunarCalendar.GetYear(date);
+            var lunarMonth = SharedLunarCalendar.GetMonth(date);
+            var leapMonth = SharedLunarCalendar.GetLeapMonth(lunarYear);
             var isLeapMonth = leapMonth > 0 && lunarMonth == leapMonth;
-    
+
             if (leapMonth > 0 && lunarMonth >= leapMonth)
             {
                 lunarMonth--;
             }
-    
-            var sexagenaryYear = calendar.GetSexagenaryYear(date);
-            var stem = calendar.GetCelestialStem(sexagenaryYear);
-            var branch = calendar.GetTerrestrialBranch(sexagenaryYear);
-    
-            var stems = new[] { "甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸" };
-            var branches = new[] { "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥" };
-            return $"{stems[stem - 1]}{branches[branch - 1]}年 {(isLeapMonth ? "闰" : "")}{ToChineseLunarMonth(lunarMonth)} {CalendarDayBuilder.ToChineseLunarText(date)}";
+
+            var sexagenaryYear = SharedLunarCalendar.GetSexagenaryYear(date);
+            var stem = SharedLunarCalendar.GetCelestialStem(sexagenaryYear);
+            var branch = SharedLunarCalendar.GetTerrestrialBranch(sexagenaryYear);
+
+            return $"{LunarStems[stem - 1]}{LunarBranches[branch - 1]}年 {(isLeapMonth ? "闰" : "")}{ToChineseLunarMonth(lunarMonth)} {CalendarDayBuilder.ToChineseLunarText(date)}";
         }
         catch
         {
             return string.Empty;
         }
     }
-    
-    private static string ToChineseLunarMonth(int month)
-    {
-        var months = new[] { "", "正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月" };
-        return month >= 1 && month < months.Length ? months[month] : string.Empty;
-    }
+
+    private static string ToChineseLunarMonth(int month) =>
+        month >= 1 && month < LunarMonths.Length ? LunarMonths[month] : string.Empty;
     
     private static string ToChineseLunarDay(int day)
     {
@@ -511,6 +569,7 @@ public partial class TimeWeatherViewModel : ObservableObject, IDisposable
 
     private void LocalizationService_OnLanguageChanged(object? sender, EventArgs e)
     {
+        _cachedClockLanguage = string.Empty;
         OnPropertyChanged(nameof(CalendarWeekdayLabels));
         UpdateClockText();
         RefreshCalendarDays();

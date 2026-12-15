@@ -115,9 +115,35 @@
     <sys:String x:Key="ModelRadar.OfflineHint">Showing offline cache. This data may be stale.</sys:String>
     <sys:String x:Key="ModelRadar.ViewFullRanking">View full ranking</sys:String>
     <sys:String x:Key="ModelRadar.PublicBenchmarkDisclaimer">Public benchmark reference. Actual performance may vary by account, route, and endpoint.</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoard">Coding</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoard">Agent</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoardToolTip">Five-axis coding leaderboard</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoardToolTip">Autonomous execution leaderboard</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryCategory">Deliv.</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryScore">Autonomous delivery</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceCategory">Resil.</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceScore">Resilience</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingCategory">Risk</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingScore">Risk handling</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationCategory">Verif.</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationScore">Verification</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyCategory">Econ.</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyScore">Execution economy</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousBasis">Autonomous execution scores</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousRankingDescription">Autonomous execution · Best effort per model</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDimensionSummaryFormat" xml:space="preserve">Backend {0} · Frontend {1} · Delivery {2}&#x0a;Aesthetics {3} · Maintainability {4}</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousExecutionSummaryFormat" xml:space="preserve">Delivery {0} · Resilience {1} · Risk {2}&#x0a;Verification {3} · Economy {4}</sys:String>
+    <sys:String x:Key="ModelRadar.ReleaseDate">Model release</sys:String>
+    <sys:String x:Key="ModelRadar.TotalTurns">Execution turns</sys:String>
     <sys:String x:Key="Module.NoEnabled">No enabled modules. Enable them in Settings.</sys:String>
 
     <sys:String x:Key="Weather.AirFallback">Air --</sys:String>
+    <sys:String x:Key="Weather.Refresh">Refresh weather</sys:String>
+    <sys:String x:Key="Todo.QuickAddPlaceholder">Type a todo and press Enter…</sys:String>
+    <sys:String x:Key="Todo.ClearCompleted">Clear completed</sys:String>
+    <sys:String x:Key="Todo.ToggleComplete">Toggle completed</sys:String>
+    <sys:String x:Key="Shortcut.OpenLocation">Open file location</sys:String>
+    <sys:String x:Key="Shortcut.AddUrlFromClipboard">Add URL from clipboard</sys:String>
     <sys:String x:Key="Weather.ConfigureApiKey">Configure API Key in Settings</sys:String>
     <sys:String x:Key="Weather.LoadFailed">Weather failed. Check network or API settings.</sys:String>
     <sys:String x:Key="Weather.RefreshFailed">Weather refresh failed. Check network and API settings.</sys:String>
@@ -252,6 +278,7 @@
     <sys:String x:Key="Settings.LightThemeScheme">Light mode scheme</sys:String>
     <sys:String x:Key="Settings.DarkThemeScheme">Dark mode scheme</sys:String>
     <sys:String x:Key="Settings.DisplayTitle">Title</sys:String>
+    <sys:String x:Key="Settings.FrostedGlass">Frosted glass blur</sys:String>
     <sys:String x:Key="Settings.WindowOpacity">Window opacity</sys:String>
     <sys:String x:Key="Settings.PanelWidth">Panel width</sys:String>
     <sys:String x:Key="Settings.PanelHeight">Panel height</sys:String>

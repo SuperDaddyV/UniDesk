@@ -137,12 +137,42 @@
                                                       CommandParameter="{Binding}"/>
                                         </ContextMenu>
                                     </Border.ContextMenu>
-                                    <TextBlock Text="{Binding Summary}"
-                                               TextAlignment="Left" VerticalAlignment="Center"
-                                               FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
-                                               Foreground="{DynamicResource PrimaryTextBrush}"
-                                               TextTrimming="CharacterEllipsis"
-                                               ToolTip="{Binding Summary}"/>
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Summary}"
+                                                   TextAlignment="Left" VerticalAlignment="Center"
+                                                   FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Summary}"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <Button Style="{StaticResource GhostButtonStyle}" Width="22" Height="20" Padding="0"
+                                                    ToolTip="{DynamicResource QuickText.FavoriteAsSnippet}"
+                                                    Command="{Binding DataContext.FavoriteClipboardHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="10"/>
+                                            </Button>
+                                            <Button Style="{StaticResource GhostButtonStyle}" Width="22" Height="20" Padding="0"
+                                                    ToolTip="{DynamicResource Common.Delete}"
+                                                    Command="{Binding DataContext.DeleteClipboardHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -196,36 +226,58 @@
                                         </ContextMenu>
                                     </Border.ContextMenu>
                                     <Grid VerticalAlignment="Center">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="&#xE840;"
-                                                       FontFamily="Segoe MDL2 Assets"
-                                                       FontSize="10"
-                                                       Margin="0,0,5,0"
-                                                       Foreground="{DynamicResource PrimaryTextBrush}"
-                                                       Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding DisplayTitle}"
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="&#xE840;"
+                                                           FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="10"
+                                                           Margin="0,0,5,0"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayTitle}"
+                                                           TextAlignment="Left"
+                                                           FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding DisplayTitle}"/>
+                                            </Grid>
+                                            <TextBlock Grid.Row="1"
+                                                       Text="{Binding Summary}"
                                                        TextAlignment="Left"
-                                                       FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                                       FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=9}"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
                                                        TextTrimming="CharacterEllipsis"
-                                                       ToolTip="{Binding DisplayTitle}"/>
+                                                       Margin="0,2,0,0"/>
                                         </Grid>
-                                        <TextBlock Grid.Row="1"
-                                                   Text="{Binding Summary}"
-                                                   TextAlignment="Left"
-                                                   FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=9}"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Margin="0,2,0,0"/>
+                                        <Button Grid.Column="1" Width="22" Height="20" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                ToolTip="{DynamicResource Common.Edit}"
+                                                Command="{Binding DataContext.EditTextSnippetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="10"/>
+                                        </Button>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -287,14 +339,7 @@
                         HorizontalAlignment="Right"
                         Content="{DynamicResource Common.Manage}"
                         FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
-                        Command="{Binding OpenQuickTextManagerCommand}"
-                        Visibility="{Binding IsQuickTextSnippetsSelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                <Button Style="{StaticResource GhostButtonStyle}"
-                        HorizontalAlignment="Right"
-                        Content="{DynamicResource Common.Manage}"
-                        FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=10}"
-                        Command="{Binding OpenQuickTextManagerCommand}"
-                        Visibility="{Binding IsQuickTextHistorySelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        Command="{Binding OpenQuickTextManagerCommand}"/>
             </Grid>
         </Grid>
     </Border>

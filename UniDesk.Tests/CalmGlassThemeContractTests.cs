@@ -44,7 +44,7 @@ public class CalmGlassThemeContractTests
         Assert.Contains("x:Key=\"DataFontFamily\"", app, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"CaptionFontFamily\"", app, StringComparison.Ordinal);
         Assert.Contains("#Inter", app, StringComparison.Ordinal);
-        Assert.Contains("#Source Han Sans SC", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("#Source Han Sans SC", app, StringComparison.Ordinal);
         Assert.Contains("JetBrains Mono", app, StringComparison.Ordinal);
         Assert.Contains("Microsoft YaHei UI", app, StringComparison.Ordinal);
         Assert.DoesNotContain("Space Grotesk", app, StringComparison.Ordinal);
@@ -112,7 +112,7 @@ public class CalmGlassThemeContractTests
         var fontDirectory = Path.Combine(ProjectRoot, "UniDesk", "Resources", "Fonts");
 
         Assert.Contains("<Resource Include=\"Resources\\Fonts\\Inter-*.otf\"", project, StringComparison.Ordinal);
-        Assert.Contains("<Resource Include=\"Resources\\Fonts\\SourceHanSansSC-*.otf\"", project, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Resource Include=\"Resources\\Fonts\\SourceHanSansSC-*.otf\"", project, StringComparison.Ordinal);
         Assert.Contains("<Resource Include=\"Resources\\Fonts\\JetBrainsMono-*.ttf\"", project, StringComparison.Ordinal);
         Assert.DoesNotContain("<Resource Include=\"Resources\\Fonts\\*.ttf\"", project, StringComparison.Ordinal);
 
@@ -137,7 +137,7 @@ public class CalmGlassThemeContractTests
         Assert.Contains(embeddedNames, name => name!.Contains("resources/fonts/inter-regular.otf", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(embeddedNames, name => name!.Contains("resources/fonts/inter-medium.otf", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(embeddedNames, name => name!.Contains("resources/fonts/inter-semibold.otf", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(embeddedNames, name => name!.Contains("resources/fonts/sourcehansanssc-", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(embeddedNames, name => name!.Contains("resources/fonts/sourcehansanssc-", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("resources/fonts/jetbrainsmono-regular.ttf", embeddedNames, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(embeddedNames, name => name!.Contains("spacegrotesk", StringComparison.OrdinalIgnoreCase));
 

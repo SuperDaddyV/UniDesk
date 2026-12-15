@@ -1,8 +1,8 @@
+using System.Buffers;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using Microsoft.Win32.SafeHandles;
 using UniDesk.Hardware.Contracts;
 
 namespace UniDesk.HardwareService;
@@ -10,6 +10,8 @@ namespace UniDesk.HardwareService;
 public sealed class HardwarePipeServer
 {
     public const int AcceptLoopCount = 4;
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly Lazy<PipeSecurity> DefaultPipeSecurity = new(CreateDefaultPipeSecurity);
 
     private readonly HardwareServiceRequestHandler _handler;
     private readonly string _pipeName;
@@ -43,50 +45,76 @@ public sealed class HardwarePipeServer
 
     private async Task RunAcceptLoopAsync(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        NamedPipeServerStream? server = null;
+        try
         {
-            try
+            while (!cancellationToken.IsCancellationRequested)
             {
-                await using var server = CreateServer(_pipeName);
-                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
-                using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                requestTimeout.CancelAfter(TimeSpan.FromSeconds(2));
-                await HandleConnectionAsync(server, requestTimeout.Token).ConfigureAwait(false);
-            }
-            catch (InvalidDataException)
-            {
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-            }
-            catch (IOException) when (!cancellationToken.IsCancellationRequested)
-            {
-            }
-            catch (IOException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
+                try
+                {
+                    server ??= CreateServer(_pipeName);
+                    await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                    using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    requestTimeout.CancelAfter(TimeSpan.FromSeconds(2));
+                    await HandleConnectionAsync(server, requestTimeout.Token).ConfigureAwait(false);
+                    if (server.IsConnected)
+                    {
+                        server.Disconnect();
+                    }
+                }
+                catch (InvalidDataException)
+                {
+                    ResetServer(ref server);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    ResetServer(ref server);
+                }
+                catch (IOException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    ResetServer(ref server);
+                }
+                catch (IOException)
+                {
+                    return;
+                }
             }
         }
+        finally
+        {
+            if (server != null)
+            {
+                await server.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static void ResetServer(ref NamedPipeServerStream? server)
+    {
+        if (server == null)
+        {
+            return;
+        }
+
+        try
+        {
+            server.Dispose();
+        }
+        catch
+        {
+        }
+
+        server = null;
     }
 
     private async Task HandleConnectionAsync(
         NamedPipeServerStream server,
         CancellationToken cancellationToken)
     {
-        await using var writer = new StreamWriter(
-            server,
-            new UTF8Encoding(false),
-            bufferSize: 4096,
-            leaveOpen: true)
-        {
-            AutoFlush = true,
-            NewLine = "\n"
-        };
-
         var request = await ReadRequestAsync(server, cancellationToken).ConfigureAwait(false);
         if (request == null)
         {
@@ -94,7 +122,31 @@ public sealed class HardwarePipeServer
         }
 
         var response = _handler.Handle(request);
-        await writer.WriteLineAsync(response.AsMemory(), cancellationToken).ConfigureAwait(false);
+        var maxByteCount = Utf8NoBom.GetMaxByteCount(response.Length) + 1;
+        var payload = ArrayPool<byte>.Shared.Rent(maxByteCount);
+        try
+        {
+            var written = Utf8NoBom.GetBytes(response, 0, response.Length, payload, 0);
+            payload[written++] = (byte)'\n';
+            await server.WriteAsync(payload.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+            await server.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(payload);
+        }
+
+        // Wait until the client reads the complete frame and closes its end of the pipe.
+        // Calling Disconnect() before the client drains the kernel pipe buffer drops unread bytes.
+        var eofProbe = new byte[1];
+        while (server.IsConnected)
+        {
+            var read = await server.ReadAsync(eofProbe.AsMemory(), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+        }
     }
 
     internal static async Task<string?> ReadRequestAsync(
@@ -119,6 +171,21 @@ public sealed class HardwarePipeServer
                 HardwareIpcProtocol.MaxResponseBytes);
         }
 
+        return NamedPipeServerStreamAcl.Create(
+            pipeName,
+            PipeDirection.InOut,
+            AcceptLoopCount,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.WriteThrough,
+            4096,
+            HardwareIpcProtocol.MaxResponseBytes,
+            DefaultPipeSecurity.Value,
+            HandleInheritability.None,
+            (PipeAccessRights)0);
+    }
+
+    private static PipeSecurity CreateDefaultPipeSecurity()
+    {
         var security = new PipeSecurity();
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
@@ -136,17 +203,6 @@ public sealed class HardwarePipeServer
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             PipeAccessRights.FullControl,
             AccessControlType.Allow));
-
-        return NamedPipeServerStreamAcl.Create(
-            pipeName,
-            PipeDirection.InOut,
-            AcceptLoopCount,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.WriteThrough,
-            4096,
-            HardwareIpcProtocol.MaxResponseBytes,
-            security,
-            HandleInheritability.None,
-            (PipeAccessRights)0);
+        return security;
     }
 }

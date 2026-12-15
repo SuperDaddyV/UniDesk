@@ -11,9 +11,10 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid Grid.Row="0" Margin="0,0,0,6">
                 <StackPanel Orientation="Horizontal" Style="{StaticResource ModuleHeaderRowStyle}">
                     <Viewbox Style="{StaticResource ModuleHeaderIconContainerStyle}">
                         <Canvas Width="20" Height="20">
@@ -32,16 +33,54 @@
                     </Viewbox>
                     <TextBlock Text="{DynamicResource Module.Todos}" Style="{StaticResource ModuleHeaderTextStyle}"/>
                 </StackPanel>
-                <Button Style="{StaticResource GhostButtonStyle}"
-                        HorizontalAlignment="Right"
-                        Content="+"
-                        FontSize="16"
-                        Padding="6,0"
-                        Command="{Binding AddTodoCommand}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource GhostButtonStyle}"
+                            Width="26" Height="24"
+                            Padding="0"
+                            Margin="0,0,2,0"
+                            ToolTip="{DynamicResource Todo.ClearCompleted}"
+                            Command="{Binding ClearCompletedTodosCommand}"
+                            Visibility="{Binding HasCompletedTodos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+                    </Button>
+                    <Button Style="{StaticResource GhostButtonStyle}"
+                            Content="+"
+                            FontSize="16"
+                            Padding="6,0"
+                            Command="{Binding AddTodoCommand}"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,0,0,7">
+                <TextBox x:Name="QuickAddTodoBox"
+                         Style="{StaticResource GlassTextBoxStyle}"
+                         Padding="8,5"
+                         FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=11}"
+                         Text="{Binding QuickAddTodoTitle, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{DynamicResource Todo.QuickAddPlaceholder}"
+                         KeyDown="QuickAddTodoBox_OnKeyDown"/>
+                <TextBlock Text="{DynamicResource Todo.QuickAddPlaceholder}"
+                           Foreground="{DynamicResource MutedTextBrush}"
+                           FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=11}"
+                           Margin="10,0,8,0"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=QuickAddTodoBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
     
             <ScrollViewer x:Name="TodoScrollViewer"
-                          Grid.Row="1"
+                          Grid.Row="2"
                           VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled"
                           PanningMode="None"
@@ -54,8 +93,24 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <controls:TodoSwipeRow Margin="0,0,0,4"
+                                               Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                DeleteCommand="{Binding DataContext.DeleteTodoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                EditCommand="{Binding DataContext.EditTodoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <controls:TodoSwipeRow.ContextMenu>
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="{DynamicResource Todo.ToggleComplete}"
+                                              Command="{Binding PlacementTarget.Tag.ToggleTodoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}"/>
+                                    <MenuItem Header="{DynamicResource Common.Edit}"
+                                              Command="{Binding PlacementTarget.Tag.EditTodoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}"/>
+                                    <Separator/>
+                                    <MenuItem Header="{DynamicResource Common.Delete}"
+                                              Tag="Danger"
+                                              Command="{Binding PlacementTarget.Tag.DeleteTodoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}"/>
+                                </ContextMenu>
+                            </controls:TodoSwipeRow.ContextMenu>
                             <controls:TodoSwipeRow.IsSearchHighlighted>
                                 <MultiBinding Converter="{StaticResource IntEqualsConverter}">
                                     <Binding Path="Id"/>
@@ -160,6 +215,12 @@
                                                         <Binding Path="." Converter="{StaticResource TodoDueIsTodayConverter}"/>
                                                     </DataTrigger.Binding>
                                                     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Value="True">
+                                                    <DataTrigger.Binding>
+                                                        <Binding Path="." Converter="{StaticResource TodoDueIsOverdueConverter}"/>
+                                                    </DataTrigger.Binding>
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

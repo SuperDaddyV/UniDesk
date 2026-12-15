@@ -2,9 +2,35 @@
 
 ## Code signing policy
 
-Public packages follow the [UniDesk code signing policy](../CODE_SIGNING_POLICY.md) and [privacy policy](../PRIVACY.md). `v2.1.0`, `v2.2.0`, `v2.2.1`, `v2.2.2`, `v2.2.3`, and `v2.2.4` each have a separately approved, version-specific unsigned-stable exception. Each must be rebuilt from its documented public source revision, pass the unsigned readiness gate, satisfy its recorded approval and manual-matrix boundary, and state `Authenticode: NotSigned` with a concise note that Windows may show a SmartScreen or enterprise-policy prompt. No later version inherits these exceptions. Unrun manual scenarios stay explicitly unverified.
+Public packages follow the [UniDesk code signing policy](../CODE_SIGNING_POLICY.md) and [privacy policy](../PRIVACY.md). `v2.1.0`, `v2.2.0`, `v2.2.1`, `v2.2.2`, `v2.2.3`, `v2.2.4`, and `v2.2.5` each have a separately approved, version-specific unsigned-stable exception. Each must be rebuilt from its documented public source revision, pass the unsigned readiness gate, satisfy its recorded approval and manual-matrix boundary, and state `Authenticode: NotSigned` with a concise note that Windows may show a SmartScreen or enterprise-policy prompt. No later version inherits these exceptions. Unrun manual scenarios stay explicitly unverified.
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+## v2.2.5
+
+This release delivers a major runtime footprint and resource-efficiency overhaul, ModelDial v3 dual-board Model Radar updates, native Windows 11 rounded frosted-glass aesthetics, and cross-module productivity improvements.
+
+Distribution notice: the installer and UniDesk first-party binaries are `Authenticode: NotSigned` under a separate approval for this exact version. Windows may show a SmartScreen or enterprise-policy prompt. Verify the official Release's SHA-256. Unrun final-artifact manual scenarios remain explicitly unverified in the [release matrix](release-test-matrix-2.2.5.md).
+
+### Changes
+
+- **Runtime efficiency & idle sleep**: Replaced 1-byte named-pipe reads with `ArrayPool<byte>.Shared` 16 KB chunking, added single-buffer writes with EOF-drain synchronization before pipe reuse, cached serialized snapshots, and added 15-second idle sleep with race-free on-demand wake in `UniDeskHardwareService`. The main panel automatically suspends polling when hidden to the tray or locked (`SessionLock`) and unregisters the clipboard listener when locked or disabled. Replaced high-overhead CPU `PerformanceCounter` polling with Win32 `GetSystemTimes`, ensured deterministic disposal of ASUS/AMD/WMI hardware readers, aligned clock ticks to minute boundaries with daily lunar caching, moved startup sync off the UI startup thread, and parallelized QWeather requests with optional-endpoint fault isolation.
+- **Smaller footprint**: Removed the embedded 32.3 MB `SourceHanSansSC` font in favor of hardware-accelerated `Microsoft YaHei UI` (keeping `Inter` and `JetBrains Mono` for Latin/numeric typography), trimmed `UniDesk.HardwareService` and `UniDesk.HardwareRepair` to `net10.0-windows`, restricted satellite resource languages to `en;zh-Hans;ja;es`, and added 64 px thumbnail decoding with caching for shortcut icons.
+- **Model Radar v3 dual-board & polish**: Raised payload capacity to 8 MiB, upgraded local cache to compact v2 snapshots with `ETag` / `If-None-Match` (`HTTP 304`) refresh, supported the `mainline` five-axis autonomous delivery score (`mainline_closure_score`) and nullable `knowledge_score`, added the Coding / Execution (`autonomousExecution`) dual-board switch, moved the `New` badge cleanly after model names, eliminated double focus rings on segmented tabs, and condensed attribution into a clean single-line footer with Top 1–3 medal accents.
+- **Frosted glass & visual refinement**: Added GPU-composited Windows 11 hardware-rounded frosted glass blur (`DWMWA_WINDOW_CORNER_PREFERENCE` + `ACCENT_ENABLE_BLURBEHIND`) with a live Appearance toggle, upgraded window and card borders to diagonal specular rim gradients, replaced classic scrollbars with translucent capsule scrollbars, enabled tabular numerals across clock/hardware/radar metrics, and added 2 px threshold-colored load bars beneath CPU/MEM/GPU readings.
+- **Productivity across modules**: Added keyboard `Up`/`Down`/`Enter` navigation with reference-accurate highlighting in Global Search, inline Enter quick-add / overdue highlighting / clear-completed / context menu / compact one-click completion in Todos, click-outside dismiss & `Today` jump in Calendar, right-click weather refresh, modeless Quick Notes with hover copy, 15-item Quick Text list with hover actions, `http(s)://` URL shortcuts, and main-window edge snapping & side-edge width resizing.
+
+### 中文说明
+
+本版聚焦「更轻便、更省资源、更精致、更高效」，带来全链路性能与体积减负、ModelDial v3 双榜模型雷达重构、Windows 11 原生圆角磨砂毛玻璃视觉升级以及全模块高频效率增强。
+
+分发说明：安装包与 UniDesk 一方二进制文件为 `Authenticode: NotSigned`，适用项目所有者仅对本精确版本批准的例外；Windows 可能显示 SmartScreen 或企业策略提示，请从官方 Release 下载并核对 `SHA256SUMS.txt`。正式重建安装包的未运行人工场景仍如实标为未验证，详见[本版测试矩阵](release-test-matrix-2.2.5.md)。
+
+- **低资源占用与后台休眠**：命名管道改为 `ArrayPool` 16 KB 分块读取与单块写入加 EOF 读空同步复用，消除大载荷截断与逐字节系统调用风暴；硬件服务支持快照序列化缓存与 15 秒无请求自动休眠及零竞态按需唤醒；主面板隐藏到托盘或锁屏时自动暂停轮询并按需卸载剪贴板监听；CPU 兼容读取切换为零句柄 Win32 `GetSystemTimes`；补齐硬件读取器资源释放与时钟整分唤醒；和风天气支持地理编码缓存与三接口并发容错请求。
+- **大幅瘦身**：移除 32.3 MB 嵌入中文字体（中文改用系统原生硬件加速的 `Microsoft YaHei UI`，西文与数字保留 `Inter`／`JetBrains Mono`）；收缩服务与修复工具目标框架及卫星语言资源（`en;zh-Hans;ja;es`）；快捷方式图标启用 64 px 缩略解码缓存。安装包体积较 v2.2.4 从 140.6 MB 降至约 110.9 MB。
+- **模型雷达 v3 双榜与排版精修**：升级 8 MiB 载荷上限、v2 紧凑缓存与 `ETag / HTTP 304` 零下载刷新；适配五维自主交付评分与可空知识分，新增「编程／执行」双榜切换；将「新测」徽标移至模型名称正后方恢复严格左对齐，消除分段切换双层白框，精简为单行底栏并增加 Top 1–3 暖金／铂银／古铜序号微着色。
+- **原生磨砂毛玻璃与视觉升级**：新增 Windows 11 DWM 硬件圆角真磨砂毛玻璃（`0%` 常驻 CPU，支持「设置 → 外观」实时开关，Win10 自动优雅降级）；窗体与卡片升级为左上迎光至右下收影的对角光学高光描边；替换经典滚动条为半透明细胶囊滚动条；时钟、硬件与雷达全面启用等宽数字排版，并在硬件监控三列下方加入 `2px` 极细圆角负载进度条。
+- **全模块高频效率增强**：全局搜索支持方向键与回车直达且按对象引用精准单亮；待办支持行内回车速记、逾期红色提示、一键清理已完成、右键菜单及紧凑模式直接点击完成；日历支持点击外部自动收起与一键回今天，天气支持右键手动刷新；快速便签改为非模态独立窗并支持悬停一键复制；快捷文本扩容至 15 条并增加悬停快捷操作；快捷方式支持 `http(s)://` 网址拖放／剪贴板导入与右键打开位置；主窗体支持边缘磁吸与左右边缘拖动调宽。
 
 ## v2.2.4
 

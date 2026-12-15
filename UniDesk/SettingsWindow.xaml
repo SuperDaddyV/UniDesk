@@ -24,8 +24,9 @@
 
     <Border x:Name="DialogRoot"
             Style="{StaticResource GlassWindowBorderStyle}"
-            Margin="4"
-            ClipToBounds="True">
+            Margin="0"
+            ClipToBounds="True"
+            SizeChanged="DialogRoot_OnSizeChanged">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

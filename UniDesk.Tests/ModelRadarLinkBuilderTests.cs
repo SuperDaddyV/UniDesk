@@ -7,6 +7,7 @@ public sealed class ModelRadarLinkBuilderTests
 {
     [Theory]
     [InlineData(ModelRadarCategory.Overall, "overall")]
+    [InlineData(ModelRadarCategory.AutonomousDelivery, "mainline_closure")]
     [InlineData(ModelRadarCategory.Backend, "backend")]
     [InlineData(ModelRadarCategory.Frontend, "frontend")]
     [InlineData(ModelRadarCategory.Knowledge, "knowledge")]
@@ -16,7 +17,7 @@ public sealed class ModelRadarLinkBuilderTests
     {
         var uri = Assert.IsType<Uri>(Invoke("BuildFullRankingUri", category));
 
-        Assert.Equal($"https://modeldial.com/radar?axis={axis}", uri.AbsoluteUri);
+        Assert.Equal($"https://modeldial.com/leaderboard/coding?axis={axis}", uri.AbsoluteUri);
         Assert.True(IsAllowed(uri));
     }
 
@@ -94,9 +95,16 @@ public sealed class ModelRadarLinkBuilderTests
     }
 
     [Theory]
+    [InlineData("https://modeldial.com/leaderboard/coding")]
+    [InlineData("https://modeldial.com/en/leaderboard/coding")]
+    [InlineData("https://modeldial.com/leaderboard/coding?axis=mainline_closure")]
+    [InlineData("https://modeldial.com/leaderboard/intelligence")]
+    [InlineData("https://modeldial.com/en/leaderboard/intelligence")]
+    [InlineData("https://modeldial.com/subscriptions")]
     [InlineData("https://modeldial.com/radar")]
     [InlineData("https://modeldial.com/data-license")]
     [InlineData("https://modeldial.com/models/gpt-6-astra?axis=backend&config=gpt-6-astra~xhigh")]
+    [InlineData("https://modeldial.com/models/gpt-6.3-astra?axis=mainline_closure&config=gpt-6.3-astra~max")]
     [InlineData("https://modeldial.com/models/anthropic%2Fclaude-sonnet-5.5?axis=overall&config=anthropic%2Fclaude-sonnet-5.5~high")]
     [InlineData("https://modeldial.com/models/meta%2Fmuse-wonder?axis=knowledge&config=meta%2Fmuse-wonder~high")]
     public void Navigation_ShouldAllowOnlyKnownOfficialRoutes(string value)

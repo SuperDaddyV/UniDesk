@@ -168,12 +168,30 @@ public partial class ShortcutsModuleView : UserControl
     }
 
     private static bool IsShortcutFileDrop(DragEventArgs e) =>
-        e.Data.GetDataPresent(DataFormats.FileDrop) && GetFileDropPaths(e).Count > 0;
+        GetFileDropPaths(e).Count > 0;
 
-    private static IReadOnlyList<string> GetFileDropPaths(DragEventArgs e) =>
-        e.Data.GetData(DataFormats.FileDrop) is string[] paths
-            ? paths.Where(path => !string.IsNullOrWhiteSpace(path)).ToList()
-            : [];
+    private static IReadOnlyList<string> GetFileDropPaths(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+        {
+            return paths.Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
+        }
+
+        if ((e.Data.GetDataPresent(DataFormats.UnicodeText) && e.Data.GetData(DataFormats.UnicodeText) is string unicodeUrl &&
+             UniDesk.Helpers.ShortcutPathHelper.TryParseSupportedHttpUri(unicodeUrl, out var parsedUnicode) && parsedUnicode != null))
+        {
+            return [parsedUnicode.AbsoluteUri];
+        }
+
+        if ((e.Data.GetDataPresent(DataFormats.Text) && e.Data.GetData(DataFormats.Text) is string ansiUrl &&
+             UniDesk.Helpers.ShortcutPathHelper.TryParseSupportedHttpUri(ansiUrl, out var parsedAnsi) && parsedAnsi != null))
+        {
+            return [parsedAnsi.AbsoluteUri];
+        }
+
+        return [];
+    }
 
     private void ShortcutAddPopup_OnClosed(object? sender, EventArgs e) =>
         ViewModel?.CloseShortcutAddMenusCommand.Execute(null);

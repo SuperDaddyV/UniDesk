@@ -274,6 +274,31 @@ public class WeatherServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetWeatherAsync_WhenOptionalAirQualityFails_ShouldStillReturnCurrentWeather()
+    {
+        using var testLogs = new TestLogDirectoryScope();
+        var settings = new InMemorySettingsService();
+        settings.SetValue("WeatherApiKey", "test-key");
+        settings.SetValue("WeatherApiHost", "test.qweatherapi.com");
+        using var client = new HttpClient(new FailingAirQualityHandler());
+        using var apiClient = new QWeatherApiClient(settings, client);
+        using var service = new WeatherService(
+            settings,
+            new NoOpNotificationService(),
+            new StubLocationProvider(),
+            apiClient,
+            _cachePath);
+
+        var result = await service.GetWeatherAsync("北京", notifyUser: false);
+
+        Assert.NotNull(result);
+        Assert.Equal("25°C", result!.Temperature);
+        Assert.Equal("晴", result.WeatherDesc);
+        Assert.Equal("30°C", result.MaxTemp);
+        Assert.Equal(string.Empty, result.AirQuality);
+    }
+
+    [Fact]
     public async Task RefreshWeatherAsync_WhenSupersededRefreshCompletes_DoesNotDisposeCurrentCancellationSource()
     {
         var settings = new InMemorySettingsService();
@@ -564,5 +589,32 @@ public class WeatherServiceTests : IDisposable
         {
             Content = new StringContent(content)
         };
+    }
+
+    private sealed class FailingAirQualityHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path.Contains("/airquality/", StringComparison.Ordinal))
+            {
+                return Task.FromException<HttpResponseMessage>(new HttpRequestException(
+                    "airquality timeout",
+                    null,
+                    HttpStatusCode.GatewayTimeout));
+            }
+
+            var json = path.Contains("/geo/", StringComparison.Ordinal)
+                ? "{\"code\":\"200\",\"location\":[{\"id\":\"101010100\",\"lat\":\"39.9\",\"lon\":\"116.4\"}]}"
+                : path.EndsWith("/weather/now", StringComparison.Ordinal)
+                    ? "{\"code\":\"200\",\"now\":{\"temp\":\"25\",\"text\":\"晴\",\"icon\":\"100\",\"humidity\":\"40\"}}"
+                    : "{\"code\":\"200\",\"daily\":[{\"tempMax\":\"30\",\"tempMin\":\"20\"}]}";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json)
+            });
+        }
     }
 }

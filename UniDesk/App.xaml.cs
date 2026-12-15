@@ -93,8 +93,6 @@ public partial class App : Application
             _systemThemeService.ThemeChanged += OnSystemThemeChanged;
             ApplyThemeFromSettings();
 
-            SyncStartupWithSettings();
-
             _mainWindow = Services.GetRequiredService<MainWindow>();
             var windowService = Services.GetRequiredService<IWindowService>();
             windowService.Initialize(_mainWindow);
@@ -140,6 +138,8 @@ public partial class App : Application
             _trayService.TrayIconDoubleClick += OnTrayToggleWindow;
             _trayService.SettingsRequested += OnTrayOpenSettings;
             _trayService.ExitRequested += OnExitRequested;
+
+            _ = Task.Run(SyncStartupWithSettingsSafe);
         }
         catch (Exception ex)
         {
@@ -170,6 +170,18 @@ public partial class App : Application
 
                 Services.GetService<IWindowService>()?.ActivateWindow();
             }));
+    }
+
+    private void SyncStartupWithSettingsSafe()
+    {
+        try
+        {
+            SyncStartupWithSettings();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "App.SyncStartupWithSettings");
+        }
     }
 
     private void SyncStartupWithSettings()

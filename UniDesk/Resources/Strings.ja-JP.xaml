@@ -115,9 +115,35 @@
     <sys:String x:Key="ModelRadar.OfflineHint">オフラインキャッシュを表示しています。データが古い可能性があります。</sys:String>
     <sys:String x:Key="ModelRadar.ViewFullRanking">完全なランキングを見る</sys:String>
     <sys:String x:Key="ModelRadar.PublicBenchmarkDisclaimer">公開ベンチマークの参考情報です。実際の性能はアカウント、ルート、エンドポイントにより異なる場合があります。</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoard">コード</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoard">自律</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoardToolTip">五軸コーディング評価ランキング</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoardToolTip">自律実行評価ランキング</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryCategory">遂行</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryScore">自律遂行</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceCategory">回復</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceScore">実行レジリエンス</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingCategory">リスク</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingScore">リスク処理</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationCategory">検証</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationScore">検証</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyCategory">経済</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyScore">実行経済性</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousBasis">自律実行評価</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousRankingDescription">自律実行五軸 · 各モデルの最高設定</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDimensionSummaryFormat" xml:space="preserve">バックエンド {0} · フロントエンド {1} · 遂行 {2}&#x0a;審美 {3} · 保守性 {4}</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousExecutionSummaryFormat" xml:space="preserve">遂行 {0} · レジリエンス {1} · リスク {2}&#x0a;検証 {3} · 経済性 {4}</sys:String>
+    <sys:String x:Key="ModelRadar.ReleaseDate">モデル公開日</sys:String>
+    <sys:String x:Key="ModelRadar.TotalTurns">実行ターン数</sys:String>
     <sys:String x:Key="Module.NoEnabled">有効なモジュールがありません。設定で有効にしてください。</sys:String>
 
     <sys:String x:Key="Weather.AirFallback">空気 --</sys:String>
+    <sys:String x:Key="Weather.Refresh">天気を更新</sys:String>
+    <sys:String x:Key="Todo.QuickAddPlaceholder">タスクを入力して Enter…</sys:String>
+    <sys:String x:Key="Todo.ClearCompleted">完了済みを整理</sys:String>
+    <sys:String x:Key="Todo.ToggleComplete">完了状態を切り替え</sys:String>
+    <sys:String x:Key="Shortcut.OpenLocation">ファイルの場所を開く</sys:String>
+    <sys:String x:Key="Shortcut.AddUrlFromClipboard">クリップボードからURLを追加</sys:String>
     <sys:String x:Key="Weather.ConfigureApiKey">設定で API Key を設定してください</sys:String>
     <sys:String x:Key="Weather.LoadFailed">天気を読み込めません。ネットワークまたは API 設定を確認してください。</sys:String>
     <sys:String x:Key="Weather.RefreshFailed">天気の更新に失敗しました。ネットワークと API 設定を確認してください。</sys:String>
@@ -252,6 +278,7 @@
     <sys:String x:Key="Settings.LightThemeScheme">ライトモードの配色</sys:String>
     <sys:String x:Key="Settings.DarkThemeScheme">ダークモードの配色</sys:String>
     <sys:String x:Key="Settings.DisplayTitle">タイトル</sys:String>
+    <sys:String x:Key="Settings.FrostedGlass">すりガラス効果</sys:String>
     <sys:String x:Key="Settings.WindowOpacity">ウィンドウ透明度</sys:String>
     <sys:String x:Key="Settings.PanelWidth">パネル幅</sys:String>
     <sys:String x:Key="Settings.PanelHeight">パネル高さ</sys:String>

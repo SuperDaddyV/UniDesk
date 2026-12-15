@@ -21,6 +21,8 @@ public sealed class ClipboardMonitorService : IClipboardMonitorService
     private HwndSource? _source;
     private nint _handle;
     private bool _isStarted;
+    private bool _isListening;
+    private bool _desiredListening = true;
     private string? _pendingSelfClipboardText;
     private DateTime _pendingSelfClipboardTextExpiresAtUtc;
 
@@ -35,6 +37,7 @@ public sealed class ClipboardMonitorService : IClipboardMonitorService
     {
         if (_isStarted)
         {
+            UpdateListenerRegistration();
             return;
         }
 
@@ -48,10 +51,8 @@ public sealed class ClipboardMonitorService : IClipboardMonitorService
 
             _source = HwndSource.FromHwnd(_handle);
             _source?.AddHook(WndProc);
-            if (AddClipboardFormatListener(_handle))
-            {
-                _isStarted = true;
-            }
+            _isStarted = true;
+            UpdateListenerRegistration();
         }
         catch (Exception ex)
         {
@@ -59,11 +60,50 @@ public sealed class ClipboardMonitorService : IClipboardMonitorService
         }
     }
 
+    public void SetListeningEnabled(bool enabled)
+    {
+        if (_desiredListening == enabled)
+        {
+            return;
+        }
+
+        _desiredListening = enabled;
+        UpdateListenerRegistration();
+    }
+
+    private void UpdateListenerRegistration()
+    {
+        if (!_isStarted || _handle == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_desiredListening && !_isListening)
+            {
+                if (AddClipboardFormatListener(_handle))
+                {
+                    _isListening = true;
+                }
+            }
+            else if (!_desiredListening && _isListening)
+            {
+                RemoveClipboardFormatListener(_handle);
+                _isListening = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ClipboardMonitorService.UpdateListenerRegistration");
+        }
+    }
+
     public void Stop()
     {
         try
         {
-            if (_isStarted && _handle != 0)
+            if (_isListening && _handle != 0)
             {
                 RemoveClipboardFormatListener(_handle);
             }
@@ -76,6 +116,7 @@ public sealed class ClipboardMonitorService : IClipboardMonitorService
         }
         finally
         {
+            _isListening = false;
             _isStarted = false;
             _source = null;
             _handle = 0;
