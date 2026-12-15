@@ -8,11 +8,56 @@
             Margin="0"
             Padding="14,12"
             ClipToBounds="True">
+        <Border.Resources>
+            <Style x:Key="RadarTabFocusVisualStyle" TargetType="Control">
+                <Setter Property="IsHitTestVisible" Value="False"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Control">
+                            <Border BorderBrush="{DynamicResource FocusRingBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Margin="0"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="RadarSegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                <Setter Property="Height" Value="20"/>
+                <Setter Property="Padding" Value="8,0"/>
+                <Setter Property="FontSize" Value="9.5"/>
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource RadarTabFocusVisualStyle}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="SegmentBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="5"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Border.Resources>
         <StackPanel>
             <Grid Margin="0,0,0,8" Style="{StaticResource ModuleHeaderRowStyle}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Viewbox Style="{StaticResource ModuleHeaderIconContainerStyle}">
@@ -29,14 +74,61 @@
                            Text="{DynamicResource Module.ModelRadar}"
                            Style="{StaticResource ModuleHeaderTextStyle}"
                            VerticalAlignment="Center"/>
-                <Button Grid.Column="2"
-                        Width="28"
-                        Height="26"
+                <Border Grid.Column="2"
+                        Margin="0,0,4,0"
+                        Padding="2"
+                        CornerRadius="7"
+                        Background="{DynamicResource ControlSurfaceBrush}"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center"
+                        Visibility="{Binding HasAutonomousExecutionBoard, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{DynamicResource ModelRadar.CodingBoard}"
+                                ToolTip="{DynamicResource ModelRadar.CodingBoardToolTip}"
+                                Command="{Binding SelectBoardCommand}"
+                                CommandParameter="{x:Static models:ModelRadarBoard.Coding}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource RadarSegmentButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCodingBoardSelected}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource GlassHighlightBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{DynamicResource ModelRadar.ExecutionBoard}"
+                                ToolTip="{DynamicResource ModelRadar.ExecutionBoardToolTip}"
+                                Command="{Binding SelectBoardCommand}"
+                                CommandParameter="{x:Static models:ModelRadarBoard.AutonomousExecution}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource RadarSegmentButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAutonomousBoardSelected}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource GlassHighlightBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Button Grid.Column="3"
+                        Width="26"
+                        Height="24"
                         Padding="0"
                         Style="{StaticResource GhostButtonStyle}"
+                        FocusVisualStyle="{StaticResource RadarTabFocusVisualStyle}"
                         Command="{Binding RefreshCommand}"
                         ToolTip="{DynamicResource ModelRadar.Refresh}">
-                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
+                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5"/>
                 </Button>
             </Grid>
 
@@ -78,9 +170,13 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="OverallBackendAlignmentGuide" Text="{DynamicResource ModelRadar.BackendCategory}"
+                            <TextBlock x:Name="OverallBackendAlignmentGuide"
+                                       Text="{Binding OverallDecision.Dimensions[0].Label}"
+                                       FontFamily="{DynamicResource BodyFontFamily}"
                                        Visibility="Hidden" FontSize="9" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="OverallMaintenanceAlignmentGuide" Grid.Column="4" Text="{DynamicResource ModelRadar.MaintainabilityCategory}"
+                            <TextBlock x:Name="OverallMaintenanceAlignmentGuide" Grid.Column="4"
+                                       Text="{Binding OverallDecision.Dimensions[4].Label}"
+                                       FontFamily="{DynamicResource BodyFontFamily}"
                                        Visibility="Hidden" FontSize="9" HorizontalAlignment="Center"/>
                             <Grid Grid.ColumnSpan="5">
                                 <Grid.Margin>
@@ -95,20 +191,32 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="TOP.1" FontSize="10" FontWeight="SemiBold" Margin="0,0,6,0"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                                <Grid Grid.Column="1" Margin="0,0,4,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Margin="0,0,4,0" Padding="3,1" CornerRadius="3"
-                                            Background="{DynamicResource GlassHighlightBrush}" VerticalAlignment="Center"
+                                <TextBlock Text="TOP.1" FontSize="10" FontWeight="Bold" Margin="0,0,6,0"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{DynamicResource RankGoldBrush}" VerticalAlignment="Center"/>
+                                <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,6,0">
+                                    <TextBlock x:Name="OverallReasoningEffortText"
+                                               DockPanel.Dock="Right"
+                                               Text="{Binding OverallDecision.ReasoningEffort}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               FontSize="10"
+                                               FontWeight="Normal"
+                                               Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Visibility="{Binding OverallDecision.ReasoningEffort, Converter={StaticResource StringNotEmptyToVisibilityConverter}}"/>
+                                    <Border DockPanel.Dock="Right"
+                                            Margin="5,0,0,0"
+                                            Padding="4,1"
+                                            CornerRadius="3.5"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource DividerBrush}"
+                                            BorderThickness="1"
+                                            VerticalAlignment="Center"
                                             Visibility="{Binding OverallDecision.IsRecentHighlight, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="{Binding OverallDecision.RecentHighlightText}" FontSize="8" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
                                     </Border>
-                                    <TextBlock x:Name="OverallConfigurationLine" Grid.Column="1"
+                                    <TextBlock x:Name="OverallConfigurationLine"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=12}"
                                        FontWeight="Bold"
@@ -129,15 +237,14 @@
                                         </Hyperlink.Style>
                                         <Run Text="{Binding OverallDecision.ModelName, Mode=OneWay}"/>
                                     </Hyperlink>
-                                    <Run Text="  "/>
-                                    <Run Text="{Binding OverallDecision.ReasoningEffort, Mode=OneWay}" FontSize="10" FontWeight="Normal"/>
                                     </TextBlock>
-                                </Grid>
+                                </DockPanel>
                                 <TextBlock x:Name="OverallLeaderScore" Grid.Column="2"
                                        Text="{Binding OverallDecision.ScoreText}"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        FontSize="{Binding DataContext.FontScale, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ScaledFontSizeConverter}, ConverterParameter=15}"
                                        FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"/>
                             </Grid>
@@ -178,14 +285,17 @@
                     </StackPanel>
                 </Border>
 
-                <Grid x:Name="RadarCategories" Margin="0,0,0,5">
+                <Grid x:Name="RadarCategories" Margin="0,0,0,4">
                     <Grid.Resources>
                         <DataTemplate x:Key="RadarCategoryLabelTemplate">
                             <TextBlock Text="{Binding}"
-                                           FontFamily="{DynamicResource BodyFontFamily}"
-                                           FontSize="10" TextTrimming="CharacterEllipsis"
-                                           TextWrapping="NoWrap"/>
+                                       FontFamily="{DynamicResource BodyFontFamily}"
+                                       FontSize="10" TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"/>
                         </DataTemplate>
+                        <Style x:Key="RadarCategoryButtonBaseStyle" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Setter Property="FocusVisualStyle" Value="{StaticResource RadarTabFocusVisualStyle}"/>
+                        </Style>
                     </Grid.Resources>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -198,108 +308,137 @@
                             CommandParameter="{x:Static models:ModelRadarCategory.Overall}"
                             IsEnabled="{Binding IsOverallCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Overall}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Grid.Column="1"
-                            ToolTip="{DynamicResource ModelRadar.KnowledgeScore}" Height="24" Padding="2,0"
+                            Height="24" Padding="2,0"
                             Margin="0,0,2,0"
-                            Content="{DynamicResource ModelRadar.KnowledgeCategory}"
                             ContentTemplate="{StaticResource RadarCategoryLabelTemplate}"
                             Command="{Binding SelectCategoryCommand}"
-                            CommandParameter="{x:Static models:ModelRadarCategory.Knowledge}"
-                            IsEnabled="{Binding IsKnowledgeCategoryEnabled}">
+                            CommandParameter="{x:Static models:ModelRadarCategory.AutonomousDelivery}"
+                            IsEnabled="{Binding IsAutonomousDeliveryCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
+                                <Setter Property="Content" Value="{DynamicResource ModelRadar.AutonomousDeliveryCategory}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.AutonomousDeliveryScore}"/>
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Knowledge}">
+                                    <DataTrigger Binding="{Binding UsesLegacyKnowledgeCategory}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource ModelRadar.KnowledgeCategory}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.KnowledgeScore}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.AutonomousDelivery}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Grid.Column="2"
-                            ToolTip="{DynamicResource ModelRadar.BackendScore}" Height="24" Padding="2,0"
+                            Height="24" Padding="2,0"
                             Margin="0,0,2,0"
-                            Content="{DynamicResource ModelRadar.BackendCategory}"
                             ContentTemplate="{StaticResource RadarCategoryLabelTemplate}"
                             Command="{Binding SelectCategoryCommand}"
                             CommandParameter="{x:Static models:ModelRadarCategory.Backend}"
                             IsEnabled="{Binding IsBackendCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
+                                <Setter Property="Content" Value="{DynamicResource ModelRadar.BackendCategory}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.BackendScore}"/>
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAutonomousBoardSelected}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource ModelRadar.ResilienceCategory}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.ResilienceScore}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Backend}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Grid.Column="3"
-                            ToolTip="{DynamicResource ModelRadar.AestheticScore}"
                             Height="24" Padding="2,0"
                             Margin="0,0,2,0"
-                            Content="{DynamicResource ModelRadar.AestheticCategory}"
                             ContentTemplate="{StaticResource RadarCategoryLabelTemplate}"
                             Command="{Binding SelectCategoryCommand}"
                             CommandParameter="{x:Static models:ModelRadarCategory.Aesthetic}"
                             IsEnabled="{Binding IsAestheticCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
+                                <Setter Property="Content" Value="{DynamicResource ModelRadar.AestheticCategory}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.AestheticScore}"/>
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAutonomousBoardSelected}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource ModelRadar.RiskHandlingCategory}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.RiskHandlingScore}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Aesthetic}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Grid.Column="4"
-                            ToolTip="{DynamicResource ModelRadar.FrontendScore}" Height="24" Padding="2,0"
+                            Height="24" Padding="2,0"
                             Margin="0,0,2,0"
-                            Content="{DynamicResource ModelRadar.FrontendCategory}"
                             ContentTemplate="{StaticResource RadarCategoryLabelTemplate}"
                             Command="{Binding SelectCategoryCommand}"
                             CommandParameter="{x:Static models:ModelRadarCategory.Frontend}"
                             IsEnabled="{Binding IsFrontendCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
+                                <Setter Property="Content" Value="{DynamicResource ModelRadar.FrontendCategory}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.FrontendScore}"/>
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAutonomousBoardSelected}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource ModelRadar.VerificationCategory}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.VerificationScore}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Frontend}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Grid.Column="5"
-                            ToolTip="{DynamicResource ModelRadar.MaintainabilityScore}"
                             Height="24" Padding="2,0"
-                            Margin="0,0,2,0"
-                            Content="{DynamicResource ModelRadar.MaintainabilityCategory}"
+                            Margin="0,0,0,0"
                             ContentTemplate="{StaticResource RadarCategoryLabelTemplate}"
                             Command="{Binding SelectCategoryCommand}"
                             CommandParameter="{x:Static models:ModelRadarCategory.Maintainability}"
                             IsEnabled="{Binding IsMaintainabilityCategoryEnabled}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Style TargetType="Button" BasedOn="{StaticResource RadarCategoryButtonBaseStyle}">
+                                <Setter Property="Content" Value="{DynamicResource ModelRadar.MaintainabilityCategory}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.MaintainabilityScore}"/>
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAutonomousBoardSelected}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource ModelRadar.ExecutionEconomyCategory}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource ModelRadar.ExecutionEconomyScore}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding SelectedCategory}" Value="{x:Static models:ModelRadarCategory.Maintainability}">
                                         <Setter Property="Background" Value="{DynamicResource GlassHighlightBrush}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -307,18 +446,18 @@
                     </Button>
                 </Grid>
 
-<TextBlock Text="{Binding RankingDescription}"
+                <TextBlock Text="{Binding RankingDescription}"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding RankingDescription}"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           FontSize="8.5"
-                           Margin="1,0,0,5"/>
+                           Foreground="{DynamicResource MutedTextBrush}"
+                           FontSize="9.5"
+                           Margin="2,1,0,6"/>
 
                 <ItemsControl ItemsSource="{Binding VisibleRows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="7"
+                            <Border CornerRadius="6"
                                     Padding="7,5"
-                                    Margin="0,0,0,4"
+                                    Margin="0,0,0,3"
                                     ToolTip="{Binding ToolTipText}">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -338,26 +477,45 @@
                                         <ColumnDefinition Width="42"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Position}"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"
                                                FontSize="10"
-                                               FontWeight="SemiBold"
-                                               VerticalAlignment="Center"/>
-                                    <Grid Grid.Column="1">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Margin="0,0,4,0" Padding="3,1" CornerRadius="3"
-                                                Background="{DynamicResource GlassHighlightBrush}" VerticalAlignment="Center"
+                                               FontWeight="Bold"
+                                               Typography.NumeralAlignment="Tabular"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Position}" Value="1">
+                                                        <Setter Property="Foreground" Value="{DynamicResource RankGoldBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Position}" Value="2">
+                                                        <Setter Property="Foreground" Value="{DynamicResource RankSilverBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Position}" Value="3">
+                                                        <Setter Property="Foreground" Value="{DynamicResource RankBronzeBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,4,0">
+                                        <Border DockPanel.Dock="Right"
+                                                Margin="5,0,0,0"
+                                                Padding="4,1"
+                                                CornerRadius="3.5"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource DividerBrush}"
+                                                BorderThickness="1"
+                                                VerticalAlignment="Center"
                                                 Visibility="{Binding IsRecentHighlight, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <TextBlock Text="{Binding RecentHighlightText}" FontSize="8" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource PrimaryTextBrush}"/>
                                         </Border>
-                                        <TextBlock Grid.Column="1"
-                                               Foreground="{DynamicResource PrimaryTextBrush}"
-                                               FontSize="10"
-                                               FontWeight="SemiBold"
-                                               TextWrapping="Wrap">
+                                        <TextBlock Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center">
                                             <Hyperlink NavigateUri="{Binding ModelDetailUri}"
                                                        RequestNavigate="OfficialLink_OnRequestNavigate"
                                                        Foreground="{DynamicResource PrimaryTextBrush}" TextDecorations="{x:Null}"
@@ -374,7 +532,7 @@
                                                 <Run Text="{Binding ModelName, Mode=OneWay}"/>
                                             </Hyperlink>
                                         </TextBlock>
-                                    </Grid>
+                                    </DockPanel>
                                     <TextBlock Grid.Column="2"
                                                Text="{Binding ReasoningEffort}"
                                                Foreground="{DynamicResource SecondaryTextBrush}"
@@ -387,6 +545,7 @@
                                                Foreground="{DynamicResource PrimaryTextBrush}"
                                                FontSize="10"
                                                FontWeight="SemiBold"
+                                               Typography.NumeralAlignment="Tabular"
                                                TextAlignment="Right"
                                                VerticalAlignment="Center"/>
                                 </Grid>
@@ -397,44 +556,68 @@
 
                 <TextBlock Text="{DynamicResource ModelRadar.OfflineHint}"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           FontSize="8.5"
+                           FontSize="9"
                            TextWrapping="Wrap"
-                           Margin="0,1,0,5"
+                           Margin="0,2,0,4"
                            Visibility="{Binding IsOfflineCache, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
-                <Separator Margin="0,3,0,5" Opacity="0.25"/>
-                <StackPanel>
-                    <WrapPanel>
-                        <TextBlock FontSize="8.5" Margin="0,0,8,0">
-                            <Hyperlink NavigateUri="https://modeldial.com/radar"
+                <Separator Margin="0,4,0,6" Opacity="0.22"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" FontSize="8.8" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center">
+                            <Hyperlink NavigateUri="https://modeldial.com/leaderboard/coding"
                                        RequestNavigate="OfficialLink_OnRequestNavigate"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextDecorations="{x:Null}">
-                                <Run Text="ModelDial Radar"/>
-                            </Hyperlink>
+                                <Run Text="ModelDial"/>
+                            </Hyperlink><Run Text=" · "/>
                         </TextBlock>
-                        <TextBlock FontSize="8.5" Margin="0,0,8,0">
+                        <TextBlock Grid.Column="1" FontSize="8.8" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center">
                             <Hyperlink NavigateUri="https://modeldial.com/data-license"
                                        RequestNavigate="OfficialLink_OnRequestNavigate"
-                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Foreground="{DynamicResource MutedTextBrush}"
                                        TextDecorations="{x:Null}">
                                 <Run Text="CC BY 4.0"/>
-                            </Hyperlink>
+                            </Hyperlink><Run Text=" · "/>
                         </TextBlock>
-                        <TextBlock Text="{Binding PublishedText}"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   FontSize="8.5"/>
-                    </WrapPanel>
-                    <TextBlock FontSize="8.5" Margin="0,3,0,0">
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding PublishedText}"
+                                   ToolTip="{Binding PublishedText}"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   FontSize="8.8"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Grid.Column="1" FontSize="9" VerticalAlignment="Center">
                         <Hyperlink x:Name="ViewFullRankingLink"
                                    NavigateUri="{Binding FullRankingUri}"
                                    RequestNavigate="OfficialLink_OnRequestNavigate"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextDecorations="{x:Null}"
                                    FontWeight="SemiBold">
-                            <Run Text="{DynamicResource ModelRadar.ViewFullRanking}"/>
+                            <Hyperlink.Style>
+                                <Style TargetType="Hyperlink">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Hyperlink.Style>
+                            <Run Text="{DynamicResource ModelRadar.ViewFullRanking}"/><Run Text=" ↗" FontSize="8.5"/>
                         </Hyperlink>
                     </TextBlock>
-</StackPanel>
+                </Grid>
             </StackPanel>
         </StackPanel>
     </Border>

@@ -8,6 +8,7 @@ namespace UniDesk.Controls;
 
 public partial class TimeWeatherModuleView : UserControl
 {
+    private DateTime _calendarPopupClosedAtUtc;
     private TimeWeatherViewModel? ViewModel => DataContext as TimeWeatherViewModel;
 
     public TimeWeatherModuleView()
@@ -15,9 +16,26 @@ public partial class TimeWeatherModuleView : UserControl
         InitializeComponent();
     }
 
+    private void CalendarPopup_OnClosed(object? sender, EventArgs e)
+    {
+        _calendarPopupClosedAtUtc = DateTime.UtcNow;
+    }
+
     private void ClockHotspot_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if ((DateTime.UtcNow - _calendarPopupClosedAtUtc).TotalMilliseconds < 200)
+        {
+            e.Handled = true;
+            return;
+        }
+
         ViewModel?.ToggleCalendarPopupCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void TodayCalendarButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.BackToTodayCommand.Execute(null);
         e.Handled = true;
     }
 

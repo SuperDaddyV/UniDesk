@@ -2,24 +2,30 @@ using System.Buffers;
 using System.Collections.Frozen;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using UniDesk.Helpers;
 using UniDesk.Models;
 
 namespace UniDesk.Services;
 
-public sealed class ModelRadarService : IModelRadarService, IDisposable
+public sealed partial class ModelRadarService : IModelRadarService, IDisposable
 {
-    private const int MaximumResponseBytes = 1024 * 1024;
+    internal const int MaximumResponseBytes = 8 * 1024 * 1024;
     private const int MaximumCacheBytes = MaximumResponseBytes + (64 * 1024);
+    private const int CurrentCacheVersion = 2;
     private static readonly StringComparer RankingTextComparer =
         StringComparer.Create(CultureInfo.GetCultureInfo("en-US"), ignoreCase: false);
     private static readonly Uri LatestRadarUri = new(
         "https://modeldial.com/data/overview.json",
         UriKind.Absolute);
+
+    [GeneratedRegex(
+        @"^five-axis-b(?<b>\d+)-f(?<f>\d+)-(?:mc(?<mc>\d+)|k(?<k>\d+))-a(?<a>\d+)-m(?<m>\d+)(?:-|$)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex FiveAxisPolicyRegex();
 
     private readonly HttpClient _httpClient;
     private readonly string _cachePath;
@@ -57,9 +63,16 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        var (result, _) = await ReadCacheWithEtagAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<(ModelRadarServiceResult Result, string? Etag)> ReadCacheWithEtagAsync(
+        CancellationToken cancellationToken)
+    {
         if (!File.Exists(_cachePath))
         {
-            return Result(ModelRadarServiceStatus.NotFound);
+            return (Result(ModelRadarServiceStatus.NotFound), null);
         }
 
         try
@@ -67,7 +80,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
             var fileInfo = new FileInfo(_cachePath);
             if (fileInfo.Length <= 0 || fileInfo.Length > MaximumCacheBytes)
             {
-                return Result(ModelRadarServiceStatus.InvalidCache);
+                return (Result(ModelRadarServiceStatus.InvalidCache), null);
             }
 
             var bytes = await ReadBoundedAsync(
@@ -84,21 +97,30 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object ||
                 !TryGetInt32(root, "cacheVersion", out var cacheVersion) ||
-                cacheVersion != 1 ||
+                cacheVersion is not (1 or CurrentCacheVersion) ||
                 !TryGetDateTimeOffset(root, "cachedAtUtc", out var cachedAtUtc) ||
                 !root.TryGetProperty("payload", out var payload))
             {
-                return Result(ModelRadarServiceStatus.InvalidCache);
+                return (Result(ModelRadarServiceStatus.InvalidCache), null);
             }
 
-            var snapshot = ParseSnapshot(payload);
-            return new ModelRadarServiceResult
+            string? etag = null;
+            if (root.TryGetProperty("etag", out var etagElement) &&
+                etagElement.ValueKind == JsonValueKind.String)
+            {
+                etag = etagElement.GetString();
+            }
+
+            var snapshot = cacheVersion == CurrentCacheVersion
+                ? ReadCompactSnapshot(payload)
+                : ParseSnapshot(payload);
+            return (new ModelRadarServiceResult
             {
                 Status = ModelRadarServiceStatus.Success,
                 Snapshot = snapshot,
                 CachedAtUtc = cachedAtUtc,
                 CachePersisted = true
-            };
+            }, etag);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -107,7 +129,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         catch (Exception ex) when (
             ex is IOException or UnauthorizedAccessException or JsonException or SchemaException or ResponseTooLargeException)
         {
-            return Result(ModelRadarServiceStatus.InvalidCache);
+            return (Result(ModelRadarServiceStatus.InvalidCache), null);
         }
     }
 
@@ -123,16 +145,43 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
 
         try
         {
+            var (cachedResult, cachedEtag) = await ReadCacheWithEtagAsync(cancellationToken);
+            var existingSnapshot = cachedResult.Status == ModelRadarServiceStatus.Success
+                ? cachedResult.Snapshot
+                : null;
+
             using var request = new HttpRequestMessage(HttpMethod.Get, LatestRadarUri);
             request.Headers.Accept.ParseAdd("application/json");
             request.Headers.TryAddWithoutValidation(
                 "User-Agent",
                 $"UniDesk/{AppVersionProvider.CurrentVersion}");
+            if (existingSnapshot != null && !string.IsNullOrWhiteSpace(cachedEtag))
+            {
+                request.Headers.TryAddWithoutValidation("If-None-Match", cachedEtag);
+            }
 
             using var response = await _httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.NotModified && existingSnapshot != null)
+            {
+                var notModifiedAtUtc = _timeProvider.GetUtcNow();
+                var responseEtagOn304 = ExtractEtag(response) ?? cachedEtag;
+                var updatedCache = await TryWriteCacheAsync(
+                    existingSnapshot,
+                    responseEtagOn304,
+                    notModifiedAtUtc,
+                    cancellationToken);
+                return new ModelRadarServiceResult
+                {
+                    Status = ModelRadarServiceStatus.Success,
+                    Snapshot = existingSnapshot,
+                    CachedAtUtc = notModifiedAtUtc,
+                    CachePersisted = updatedCache
+                };
+            }
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -158,8 +207,10 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
             using var document = JsonDocument.Parse(payload);
             var snapshot = ParseSnapshot(document.RootElement);
             var cachedAtUtc = _timeProvider.GetUtcNow();
+            var responseEtag = ExtractEtag(response);
             var cachePersisted = await TryWriteCacheAsync(
-                document.RootElement,
+                snapshot,
+                responseEtag,
                 cachedAtUtc,
                 cancellationToken);
 
@@ -202,6 +253,18 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         }
     }
 
+    private static string? ExtractEtag(HttpResponseMessage response)
+    {
+        if (response.Headers.ETag is { Tag.Length: > 0 } etag)
+        {
+            return etag.ToString();
+        }
+
+        return response.Headers.TryGetValues("ETag", out var values)
+            ? values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
+            : null;
+    }
+
     private static HttpClient CreateHttpClient()
     {
         var handler = new HttpClientHandler
@@ -215,7 +278,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
 
         return new HttpClient(handler)
         {
-            Timeout = TimeSpan.FromSeconds(12)
+            Timeout = TimeSpan.FromSeconds(15)
         };
     }
 
@@ -335,32 +398,104 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         };
     }
 
+    private static (Dictionary<string, int> Weights, bool UsesAutonomousDelivery) ParsePolicyWeights(string policyId)
+    {
+        var match = FiveAxisPolicyRegex().Match(policyId);
+        if (!match.Success)
+        {
+            throw new SchemaException();
+        }
+
+        var backend = ParsePositiveWeight(match.Groups["b"].Value);
+        var frontend = ParsePositiveWeight(match.Groups["f"].Value);
+        var usesAutonomousDelivery = match.Groups["mc"].Success;
+        var middleAxisKey = usesAutonomousDelivery ? "mainline_closure" : "knowledge";
+        var middleWeight = ParsePositiveWeight(usesAutonomousDelivery ? match.Groups["mc"].Value : match.Groups["k"].Value);
+        var aesthetic = ParsePositiveWeight(match.Groups["a"].Value);
+        var maintainability = ParsePositiveWeight(match.Groups["m"].Value);
+
+        if (backend + frontend + middleWeight + aesthetic + maintainability != 100)
+        {
+            throw new SchemaException();
+        }
+
+        var weights = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["backend"] = backend,
+            ["frontend"] = frontend,
+            [middleAxisKey] = middleWeight,
+            ["aesthetic"] = aesthetic,
+            ["maintainability"] = maintainability
+        };
+        return (weights, usesAutonomousDelivery);
+    }
+
+    private static int ParsePositiveWeight(string raw)
+    {
+        if (!int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var weight) || weight <= 0)
+        {
+            throw new SchemaException();
+        }
+
+        return weight;
+    }
+
     private static ModelRadarSnapshot ParsePublication(JsonElement root)
     {
         var publicationKey = RequireString(root, "publicationKey");
         var quality = RequireObject(root, "qualityScores");
-        const string currentPolicy = "five-axis-b20-f25-k35-a10-m10-cube-half_up-v3";
-        const string previousPolicy = "five-axis-b20-f20-k35-a15-m10-cube-half_up-v2";
-        var policyId = RequireString(quality, "policy_id");
         if (RequirePositiveInt32(quality, "schema_version") != 1 ||
-            (policyId != currentPolicy && policyId != previousPolicy) ||
             RequireString(quality, "base_publication_key") != publicationKey)
         {
             throw new SchemaException();
         }
 
-        var weights = RequireObject(quality, "weights");
-        var scoreWeights = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var (name, expected) in new[]
-                 {
-                     ("backend", 20), ("frontend", policyId == currentPolicy ? 25 : 20),
-                     ("knowledge", 35), ("aesthetic", policyId == currentPolicy ? 10 : 15),
-                     ("maintainability", 10)
-                 })
+        var qualityPolicyId = RequireString(quality, "policy_id");
+        var (qualityScoreWeights, qualityUsesAutonomousDelivery) = ParsePolicyWeights(qualityPolicyId);
+        var declaredWeights = RequireObject(quality, "weights");
+        foreach (var (axisName, expectedWeight) in qualityScoreWeights)
         {
-            if (RequirePositiveInt32(weights, name) != expected) throw new SchemaException();
-            scoreWeights.Add(name, expected);
+            var jsonWeightKey = axisName == "mainline_closure" && !declaredWeights.TryGetProperty("mainline_closure", out _)
+                ? "knowledge"
+                : axisName;
+            if (RequirePositiveInt32(declaredWeights, jsonWeightKey) != expectedWeight)
+            {
+                throw new SchemaException();
+            }
         }
+
+        var topPolicyId = TryGetOptionalString(root, "qualityPolicy");
+        if (root.TryGetProperty("qualityPublication", out var qualityPublication))
+        {
+            RequireKind(qualityPublication, JsonValueKind.Object);
+            var pubPolicyId = TryGetOptionalString(qualityPublication, "policy_id");
+            if (pubPolicyId != null)
+            {
+                if (topPolicyId != null && !string.Equals(topPolicyId, pubPolicyId, StringComparison.Ordinal))
+                {
+                    throw new SchemaException();
+                }
+
+                topPolicyId ??= pubPolicyId;
+            }
+        }
+
+        string activePolicyId;
+        Dictionary<string, int> activeWeights;
+        bool usesAutonomousDelivery;
+        if (!string.IsNullOrWhiteSpace(topPolicyId))
+        {
+            activePolicyId = topPolicyId;
+            (activeWeights, usesAutonomousDelivery) = ParsePolicyWeights(topPolicyId);
+        }
+        else
+        {
+            activePolicyId = qualityPolicyId;
+            activeWeights = qualityScoreWeights;
+            usesAutonomousDelivery = qualityUsesAutonomousDelivery;
+        }
+
+        var isOutdatedPolicy = activePolicyId.EndsWith("-v2", StringComparison.Ordinal);
 
         var source = RequireObject(root, "snapshot");
         var batchId = RequireString(source, "batch_id");
@@ -368,10 +503,16 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         var hiddenIds = ReadStringArray(root, "hiddenModelIds").ToHashSet(StringComparer.Ordinal);
         var names = root.TryGetProperty("displayNames", out var displayNames) ? displayNames : default;
         var effortNames = root.TryGetProperty("effortDisplayNames", out var effortDisplayNames) ? effortDisplayNames : default;
+        var releaseDates = root.TryGetProperty("modelReleaseDates", out var modelReleaseDates) ? modelReleaseDates : default;
         var metrics = root.TryGetProperty("metrics", out var metricValues) ? metricValues : default;
         if (names.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object) ||
             effortNames.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object) ||
-            metrics.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object)) throw new SchemaException();
+            releaseDates.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object) ||
+            metrics.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+        {
+            throw new SchemaException();
+        }
+
         var recentModelIds = ReadRecentModelIds(root);
         var entries = new List<ModelRadarEntry>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -382,60 +523,300 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
             var id = RequireString(element, "candidate_id");
             var model = RequireString(element, "model_id");
             var effort = RequireString(element, "reasoning_effort");
-            if (!ids.Add(id) || RequireString(element, "score_policy") != "five-axis") throw new SchemaException();
+            if (!ids.Add(id) || RequireString(element, "score_policy") != "five-axis")
+            {
+                throw new SchemaException();
+            }
+
             var overall = ReadScore(element, "overall_score");
+            var mainlineClosure = ReadScore(element, "mainline_closure_score");
             var backend = ReadScore(element, "backend_score");
             var frontend = ReadScore(element, "frontend_score");
             var knowledge = ReadScore(element, "knowledge_score");
             var aesthetic = ReadScore(element, "aesthetic_score");
             var maintainability = ReadScore(element, "maintainability_score");
-            if (overall != null && (backend == null || frontend == null || knowledge == null ||
-                                    aesthetic == null || maintainability == null)) throw new SchemaException();
+            if (overall != null)
+            {
+                var hasMiddleAxis = usesAutonomousDelivery
+                    ? mainlineClosure != null
+                    : (knowledge != null || mainlineClosure != null);
+                if (backend == null || frontend == null || !hasMiddleAxis ||
+                    aesthetic == null || maintainability == null)
+                {
+                    throw new SchemaException();
+                }
+            }
 
             position++;
             if (hiddenIds.Contains(id) || hiddenIds.Contains(model) ||
-                TryGetOptionalString(element, "product_kind") == "bot") continue;
-
-            var displayName = names.ValueKind == JsonValueKind.Object
-                ? TryGetOptionalString(names, model) ?? model : model;
-            var displayEffort = effort;
-            if (effortNames.ValueKind == JsonValueKind.Object && effortNames.TryGetProperty(model, out var modelEffortNames))
+                TryGetOptionalString(element, "product_kind") == "bot")
             {
-                RequireKind(modelEffortNames, JsonValueKind.Object);
-                displayEffort = TryGetOptionalString(modelEffortNames, effort) ?? effort;
+                continue;
             }
+
+            var displayName = ResolveDisplayName(names, model);
+            var displayEffort = ResolveDisplayEffort(effortNames, model, effort);
+            var releaseDate = releaseDates.ValueKind == JsonValueKind.Object
+                ? TryGetOptionalString(releaseDates, model) ?? string.Empty
+                : string.Empty;
             var categoryMetrics = ReadCategoryMetrics(metrics, id);
             categoryMetrics.TryGetValue(ModelRadarCategory.Overall, out var overallMetrics);
 
             entries.Add(new ModelRadarEntry
             {
-                Id = id, Model = model, DisplayName = displayName, ModelDisplayName = displayName, ReasoningEffort = effort,
-                DisplayReasoningEffort = displayEffort, ConnectionId = TryGetOptionalString(element, "connection_id") ?? string.Empty,
+                Id = id,
+                Model = model,
+                DisplayName = displayName,
+                ModelDisplayName = displayName,
+                ReasoningEffort = effort,
+                DisplayReasoningEffort = displayEffort,
+                ConnectionId = TryGetOptionalString(element, "connection_id") ?? string.Empty,
+                ReleaseDate = releaseDate,
                 IsRecentHighlight = recentModelIds.Contains(model),
-                PublishedPosition = position, OverallScore = overall, BackendScore = backend,
-                FrontendScore = frontend, KnowledgeScore = knowledge, AestheticScore = aesthetic,
-                MaintainabilityScore = maintainability, ElapsedMilliseconds = overallMetrics?.ElapsedMilliseconds,
-                EstimatedReferenceCostUsd = overallMetrics?.EstimatedReferenceCostUsd, Metrics = categoryMetrics,
+                PublishedPosition = position,
+                OverallScore = overall,
+                AutonomousDeliveryScore = mainlineClosure,
+                BackendScore = backend,
+                FrontendScore = frontend,
+                KnowledgeScore = knowledge,
+                AestheticScore = aesthetic,
+                MaintainabilityScore = maintainability,
+                ElapsedMilliseconds = overallMetrics?.ElapsedMilliseconds,
+                EstimatedReferenceCostUsd = overallMetrics?.EstimatedReferenceCostUsd,
+                Metrics = categoryMetrics,
                 DecisionTags = ReadStringArray(element, "decisionTags")
             });
         }
 
         var overallTop = CreateModelTop(entries, entry => entry.OverallScore);
+        var autonomousTop = CreateModelTop(entries, entry => entry.AutonomousDeliveryScore);
+        var knowledgeTop = CreateModelTop(entries, entry => entry.KnowledgeScore);
+        var autonomousBoard = ParseAutonomousExecutionBoard(
+            root,
+            hiddenIds,
+            names,
+            effortNames,
+            releaseDates,
+            recentModelIds,
+            publishedAt);
+
         return new ModelRadarSnapshot
         {
-            SchemaVersion = "publication-1", BatchId = batchId, PublishedAt = publishedAt,
-            PolicyId = policyId, ScoreWeights = scoreWeights.ToFrozenDictionary(StringComparer.Ordinal),
-            IsOutdatedPolicy = policyId != currentPolicy,
-            IsPending = overallTop.Count == 0, OverallLeader = overallTop.FirstOrDefault()?.Entry,
+            SchemaVersion = "publication-2",
+            BatchId = batchId,
+            PublishedAt = publishedAt,
+            PolicyId = activePolicyId,
+            ScoreWeights = activeWeights.ToFrozenDictionary(StringComparer.Ordinal),
+            UsesAutonomousDeliveryAxis = usesAutonomousDelivery || (autonomousTop.Count > 0 && knowledgeTop.Count == 0),
+            IsOutdatedPolicy = isOutdatedPolicy,
+            IsPending = overallTop.Count == 0,
+            OverallLeader = overallTop.FirstOrDefault()?.Entry,
             ValueRecommendation = entries.FirstOrDefault(entry => entry.OverallScore != null && HasValueTag(entry)),
             OverallTop = overallTop,
+            AutonomousDeliveryTop = autonomousTop,
             BackendTop = CreateModelTop(entries, entry => entry.BackendScore),
             FrontendTop = CreateModelTop(entries, entry => entry.FrontendScore),
-            KnowledgeTop = CreateModelTop(entries, entry => entry.KnowledgeScore),
+            KnowledgeTop = knowledgeTop,
             AestheticTop = CreateModelTop(entries, entry => entry.AestheticScore),
-            MaintainabilityTop = CreateModelTop(entries, entry => entry.MaintainabilityScore)
+            MaintainabilityTop = CreateModelTop(entries, entry => entry.MaintainabilityScore),
+            AutonomousExecution = autonomousBoard
         };
     }
+
+    private static string ResolveDisplayName(JsonElement names, string model, string? rowFallback = null)
+    {
+        if (names.ValueKind == JsonValueKind.Object)
+        {
+            var mapped = TryGetOptionalString(names, model);
+            if (!string.IsNullOrWhiteSpace(mapped))
+            {
+                return mapped;
+            }
+        }
+
+        return !string.IsNullOrWhiteSpace(rowFallback) ? rowFallback : model;
+    }
+
+    private static string ResolveDisplayEffort(JsonElement effortNames, string model, string effort)
+    {
+        if (effortNames.ValueKind == JsonValueKind.Object &&
+            effortNames.TryGetProperty(model, out var modelEffortNames))
+        {
+            RequireKind(modelEffortNames, JsonValueKind.Object);
+            return TryGetOptionalString(modelEffortNames, effort) ?? effort;
+        }
+
+        return effort;
+    }
+
+    private static ModelRadarAutonomousBoardSnapshot? ParseAutonomousExecutionBoard(
+        JsonElement root,
+        HashSet<string> hiddenIds,
+        JsonElement names,
+        JsonElement effortNames,
+        JsonElement releaseDates,
+        HashSet<string> recentModelIds,
+        DateTimeOffset fallbackPublishedAt)
+    {
+        if (!root.TryGetProperty("autonomousExecution", out var ae) ||
+            ae.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (ae.ValueKind != JsonValueKind.Object ||
+            !ae.TryGetProperty("rows", out var rowsElement) ||
+            rowsElement.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var revision = TryGetOptionalString(ae, "revision") ?? string.Empty;
+        var boardPublishedAt = TryGetDateTimeOffset(ae, "published_at", out var parsedPublishedAt)
+            ? parsedPublishedAt
+            : fallbackPublishedAt;
+
+        var entries = new List<ModelRadarEntry>();
+        var position = 0;
+        foreach (var row in rowsElement.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var id = TryGetOptionalString(row, "candidate_id") ?? TryGetOptionalString(row, "configuration_id");
+            var model = TryGetOptionalString(row, "model_id");
+            var effort = TryGetOptionalString(row, "reasoning_effort");
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(effort))
+            {
+                continue;
+            }
+
+            position++;
+            if (hiddenIds.Contains(id) || hiddenIds.Contains(model))
+            {
+                continue;
+            }
+
+            if (!row.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var overall = ReadScore(summary, "score");
+            double? delivery = null, resilience = null, riskHandling = null, verification = null, economy = null;
+            if (summary.TryGetProperty("subaxes", out var subaxes) && subaxes.ValueKind == JsonValueKind.Object)
+            {
+                delivery = ReadSubaxisScore(subaxes, "delivery");
+                resilience = ReadSubaxisScore(subaxes, "resilience");
+                riskHandling = ReadSubaxisScore(subaxes, "risk_handling");
+                verification = ReadSubaxisScore(subaxes, "verification");
+                economy = ReadSubaxisScore(subaxes, "execution_economy");
+            }
+
+            long? elapsedMs = null;
+            double? costUsd = null;
+            int? totalTurns = null;
+            if (row.TryGetProperty("insights", out var insights) && insights.ValueKind == JsonValueKind.Object)
+            {
+                var elapsedSeconds = ReadOptionalNonNegativeDouble(insights, "total_elapsed_seconds");
+                if (elapsedSeconds != null)
+                {
+                    elapsedMs = (long)Math.Round(elapsedSeconds.Value * 1000d, MidpointRounding.AwayFromZero);
+                }
+
+                var rawCost = ReadOptionalNonNegativeDouble(insights, "total_cost_usd");
+                var coverage = TryGetOptionalString(insights, "cost_coverage");
+                if (IsSupportedCostCoverage(coverage))
+                {
+                    costUsd = rawCost;
+                }
+
+                if (TryGetInt32(insights, "total_turns", out var turns) && turns >= 0)
+                {
+                    totalTurns = turns;
+                }
+            }
+
+            var rowDisplayName = TryGetOptionalString(row, "display_name");
+            var displayName = ResolveDisplayName(names, model, rowDisplayName);
+            var displayEffort = ResolveDisplayEffort(effortNames, model, effort);
+            var releaseDate = releaseDates.ValueKind == JsonValueKind.Object
+                ? TryGetOptionalString(releaseDates, model) ?? string.Empty
+                : string.Empty;
+
+            var connectionId = id.Contains(':', StringComparison.Ordinal)
+                ? id[..id.IndexOf(':')]
+                : string.Empty;
+
+            var metricsDict = new Dictionary<ModelRadarCategory, ModelRadarMetrics>
+            {
+                [ModelRadarCategory.Overall] = new(elapsedMs, costUsd)
+            }.ToFrozenDictionary();
+
+            entries.Add(new ModelRadarEntry
+            {
+                Id = id,
+                Model = model,
+                DisplayName = displayName,
+                ModelDisplayName = displayName,
+                ReasoningEffort = effort,
+                DisplayReasoningEffort = displayEffort,
+                ConnectionId = connectionId,
+                ReleaseDate = releaseDate,
+                IsRecentHighlight = recentModelIds.Contains(model),
+                PublishedPosition = position,
+                OverallScore = overall,
+                AutonomousDeliveryScore = delivery,
+                BackendScore = resilience,
+                AestheticScore = riskHandling,
+                FrontendScore = verification,
+                MaintainabilityScore = economy,
+                TotalTurns = totalTurns,
+                ElapsedMilliseconds = elapsedMs,
+                EstimatedReferenceCostUsd = costUsd,
+                Metrics = metricsDict
+            });
+        }
+
+        if (entries.Count == 0)
+        {
+            return null;
+        }
+
+        var overallTop = CreateModelTop(entries, e => e.OverallScore);
+        if (overallTop.Count == 0)
+        {
+            return null;
+        }
+
+        return new ModelRadarAutonomousBoardSnapshot
+        {
+            Revision = revision,
+            PublishedAt = boardPublishedAt,
+            OverallLeader = overallTop[0].Entry,
+            OverallTop = overallTop,
+            DeliveryTop = CreateModelTop(entries, e => e.AutonomousDeliveryScore),
+            ResilienceTop = CreateModelTop(entries, e => e.BackendScore),
+            RiskHandlingTop = CreateModelTop(entries, e => e.AestheticScore),
+            VerificationTop = CreateModelTop(entries, e => e.FrontendScore),
+            ExecutionEconomyTop = CreateModelTop(entries, e => e.MaintainabilityScore)
+        };
+    }
+
+    private static double? ReadSubaxisScore(JsonElement subaxes, string axisName)
+    {
+        if (!subaxes.TryGetProperty(axisName, out var axis) || axis.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        return ReadScore(axis, "score");
+    }
+
+    private static bool IsSupportedCostCoverage(string? coverage) =>
+        coverage is "complete" or "estimated";
 
     private static IReadOnlyList<ModelRadarListItem> CreateModelTop(
         IReadOnlyList<ModelRadarEntry> entries, Func<ModelRadarEntry, double?> scoreSelector)
@@ -489,16 +870,21 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         var values = new Dictionary<ModelRadarCategory, ModelRadarMetrics>();
         foreach (var (name, category) in new[]
                  {
-                     ("overall", ModelRadarCategory.Overall), ("backend", ModelRadarCategory.Backend),
-                     ("frontend", ModelRadarCategory.Frontend), ("knowledge", ModelRadarCategory.Knowledge),
-                     ("aesthetic", ModelRadarCategory.Aesthetic), ("maintainability", ModelRadarCategory.Maintainability)
+                     ("overall", ModelRadarCategory.Overall),
+                     ("mainline_closure", ModelRadarCategory.AutonomousDelivery),
+                     ("backend", ModelRadarCategory.Backend),
+                     ("frontend", ModelRadarCategory.Frontend),
+                     ("knowledge", ModelRadarCategory.Knowledge),
+                     ("aesthetic", ModelRadarCategory.Aesthetic),
+                     ("maintainability", ModelRadarCategory.Maintainability)
                  })
         {
             if (!configurationMetrics.TryGetProperty(name, out var categoryMetrics)) continue;
             RequireKind(categoryMetrics, JsonValueKind.Object);
             var elapsed = ReadOptionalNonNegativeInt64(categoryMetrics, "elapsed_ms");
             var referenceCost = ReadOptionalNonNegativeDouble(categoryMetrics, "estimated_api_cost_usd");
-            var cost = TryGetOptionalString(categoryMetrics, "cost_coverage") == "complete" ? referenceCost : null;
+            var coverage = TryGetOptionalString(categoryMetrics, "cost_coverage");
+            var cost = IsSupportedCostCoverage(coverage) ? referenceCost : null;
             values.Add(category, new ModelRadarMetrics(elapsed, cost));
         }
 
@@ -508,6 +894,11 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
     private static HashSet<string> ReadRecentModelIds(JsonElement root)
     {
         var modelIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var newModelId in ReadStringArray(root, "newModelIds"))
+        {
+            modelIds.Add(newModelId);
+        }
+
         if (!root.TryGetProperty("highlights", out var highlights)) return modelIds;
         RequireKind(highlights, JsonValueKind.Object);
         foreach (var slot in RequireArray(highlights, "slots").EnumerateArray())
@@ -599,7 +990,8 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
             .ToArray();
 
     private async Task<bool> TryWriteCacheAsync(
-        JsonElement payload,
+        ModelRadarSnapshot snapshot,
+        string? etag,
         DateTimeOffset cachedAtUtc,
         CancellationToken cancellationToken)
     {
@@ -618,15 +1010,20 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
                 FileMode.CreateNew,
                 FileAccess.Write,
                 FileShare.None,
-                81920,
+                32768,
                 FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
                 using var writer = new Utf8JsonWriter(stream);
                 writer.WriteStartObject();
-                writer.WriteNumber("cacheVersion", 1);
+                writer.WriteNumber("cacheVersion", CurrentCacheVersion);
                 writer.WriteString("cachedAtUtc", cachedAtUtc);
+                if (!string.IsNullOrWhiteSpace(etag))
+                {
+                    writer.WriteString("etag", etag);
+                }
+
                 writer.WritePropertyName("payload");
-                payload.WriteTo(writer);
+                WriteCompactSnapshot(writer, snapshot);
                 writer.WriteEndObject();
                 await writer.FlushAsync(cancellationToken);
                 await stream.FlushAsync(cancellationToken);
@@ -677,6 +1074,294 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         }
     }
 
+    private static void WriteCompactSnapshot(Utf8JsonWriter writer, ModelRadarSnapshot snapshot)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("schemaVersion", snapshot.SchemaVersion);
+        writer.WriteString("policyId", snapshot.PolicyId);
+        writer.WriteBoolean("usesAutonomousDeliveryAxis", snapshot.UsesAutonomousDeliveryAxis);
+        writer.WriteBoolean("isOutdatedPolicy", snapshot.IsOutdatedPolicy);
+        writer.WriteString("batchId", snapshot.BatchId);
+        writer.WriteString("publishedAt", snapshot.PublishedAt);
+        writer.WriteBoolean("isPending", snapshot.IsPending);
+        writer.WriteBoolean("isLegacySnapshot", snapshot.IsLegacySnapshot);
+
+        writer.WritePropertyName("scoreWeights");
+        writer.WriteStartObject();
+        foreach (var (key, value) in snapshot.ScoreWeights)
+        {
+            writer.WriteNumber(key, value);
+        }
+        writer.WriteEndObject();
+
+        writer.WritePropertyName("overallLeader");
+        WriteEntryOrNull(writer, snapshot.OverallLeader);
+        writer.WritePropertyName("valueRecommendation");
+        WriteEntryOrNull(writer, snapshot.ValueRecommendation);
+
+        WriteListItems(writer, "overallTop", snapshot.OverallTop);
+        WriteListItems(writer, "autonomousDeliveryTop", snapshot.AutonomousDeliveryTop);
+        WriteListItems(writer, "backendTop", snapshot.BackendTop);
+        WriteListItems(writer, "frontendTop", snapshot.FrontendTop);
+        WriteListItems(writer, "knowledgeTop", snapshot.KnowledgeTop);
+        WriteListItems(writer, "aestheticTop", snapshot.AestheticTop);
+        WriteListItems(writer, "maintainabilityTop", snapshot.MaintainabilityTop);
+
+        if (snapshot.AutonomousExecution is { } ae)
+        {
+            writer.WritePropertyName("autonomousExecution");
+            writer.WriteStartObject();
+            writer.WriteString("revision", ae.Revision);
+            writer.WriteString("publishedAt", ae.PublishedAt);
+            writer.WritePropertyName("overallLeader");
+            WriteEntryOrNull(writer, ae.OverallLeader);
+            WriteListItems(writer, "overallTop", ae.OverallTop);
+            WriteListItems(writer, "deliveryTop", ae.DeliveryTop);
+            WriteListItems(writer, "resilienceTop", ae.ResilienceTop);
+            WriteListItems(writer, "riskHandlingTop", ae.RiskHandlingTop);
+            WriteListItems(writer, "verificationTop", ae.VerificationTop);
+            WriteListItems(writer, "executionEconomyTop", ae.ExecutionEconomyTop);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteListItems(Utf8JsonWriter writer, string propertyName, IReadOnlyList<ModelRadarListItem> items)
+    {
+        writer.WritePropertyName(propertyName);
+        writer.WriteStartArray();
+        foreach (var item in items)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("position", item.Position);
+            if (item.Score is { } score) writer.WriteNumber("score", score);
+            else writer.WriteNull("score");
+            writer.WritePropertyName("entry");
+            WriteEntryOrNull(writer, item.Entry);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+    }
+
+    private static void WriteEntryOrNull(Utf8JsonWriter writer, ModelRadarEntry? entry)
+    {
+        if (entry == null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WriteNumber("publishedPosition", entry.PublishedPosition);
+        writer.WriteNumber("rank", entry.Rank);
+        writer.WriteNumber("backendRank", entry.BackendRank);
+        writer.WriteString("id", entry.Id);
+        writer.WriteString("model", entry.Model);
+        writer.WriteString("displayName", entry.DisplayName);
+        writer.WriteString("modelDisplayName", entry.ModelDisplayName);
+        writer.WriteString("reasoningEffort", entry.ReasoningEffort);
+        writer.WriteString("displayReasoningEffort", entry.DisplayReasoningEffort);
+        writer.WriteString("connectionId", entry.ConnectionId);
+        writer.WriteString("releaseDate", entry.ReleaseDate);
+        writer.WriteBoolean("isRecentHighlight", entry.IsRecentHighlight);
+        writer.WriteString("route", entry.Route);
+        WriteNullableDouble(writer, "overallScore", entry.OverallScore);
+        WriteNullableDouble(writer, "autonomousDeliveryScore", entry.AutonomousDeliveryScore);
+        WriteNullableDouble(writer, "backendScore", entry.BackendScore);
+        WriteNullableDouble(writer, "frontendScore", entry.FrontendScore);
+        WriteNullableDouble(writer, "knowledgeScore", entry.KnowledgeScore);
+        WriteNullableDouble(writer, "aestheticScore", entry.AestheticScore);
+        WriteNullableDouble(writer, "maintainabilityScore", entry.MaintainabilityScore);
+        if (entry.TotalTurns is { } turns) writer.WriteNumber("totalTurns", turns);
+        if (entry.ElapsedMilliseconds is { } elapsed) writer.WriteNumber("elapsedMilliseconds", elapsed);
+        WriteNullableDouble(writer, "estimatedReferenceCostUsd", entry.EstimatedReferenceCostUsd);
+
+        writer.WritePropertyName("metrics");
+        writer.WriteStartObject();
+        foreach (var (cat, metric) in entry.Metrics)
+        {
+            writer.WritePropertyName(cat.ToString());
+            writer.WriteStartObject();
+            if (metric.ElapsedMilliseconds is { } ms) writer.WriteNumber("elapsedMs", ms);
+            else writer.WriteNull("elapsedMs");
+            WriteNullableDouble(writer, "costUsd", metric.EstimatedReferenceCostUsd);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndObject();
+
+        writer.WritePropertyName("decisionTags");
+        writer.WriteStartArray();
+        foreach (var tag in entry.DecisionTags)
+        {
+            writer.WriteStringValue(tag);
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteNullableDouble(Utf8JsonWriter writer, string name, double? value)
+    {
+        if (value is { } v) writer.WriteNumber(name, v);
+        else writer.WriteNull(name);
+    }
+
+    private static ModelRadarSnapshot ReadCompactSnapshot(JsonElement root)
+    {
+        RequireKind(root, JsonValueKind.Object);
+        var schemaVersion = RequireString(root, "schemaVersion");
+        var batchId = RequireString(root, "batchId");
+        var publishedAt = RequireDateTimeOffset(root, "publishedAt");
+
+        var weights = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (root.TryGetProperty("scoreWeights", out var weightsObj) && weightsObj.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in weightsObj.EnumerateObject())
+            {
+                if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetInt32(out var w))
+                {
+                    weights[prop.Name] = w;
+                }
+            }
+        }
+
+        ModelRadarAutonomousBoardSnapshot? ae = null;
+        if (root.TryGetProperty("autonomousExecution", out var aeElement) && aeElement.ValueKind == JsonValueKind.Object)
+        {
+            ae = new ModelRadarAutonomousBoardSnapshot
+            {
+                Revision = ReadRawString(aeElement, "revision"),
+                PublishedAt = RequireDateTimeOffset(aeElement, "publishedAt"),
+                OverallLeader = ReadCompactEntryOrNull(aeElement, "overallLeader"),
+                OverallTop = ReadCompactListItems(aeElement, "overallTop"),
+                DeliveryTop = ReadCompactListItems(aeElement, "deliveryTop"),
+                ResilienceTop = ReadCompactListItems(aeElement, "resilienceTop"),
+                RiskHandlingTop = ReadCompactListItems(aeElement, "riskHandlingTop"),
+                VerificationTop = ReadCompactListItems(aeElement, "verificationTop"),
+                ExecutionEconomyTop = ReadCompactListItems(aeElement, "executionEconomyTop")
+            };
+        }
+
+        return new ModelRadarSnapshot
+        {
+            SchemaVersion = schemaVersion,
+            PolicyId = ReadRawString(root, "policyId"),
+            ScoreWeights = weights.ToFrozenDictionary(StringComparer.Ordinal),
+            UsesAutonomousDeliveryAxis = ReadBoolean(root, "usesAutonomousDeliveryAxis"),
+            IsOutdatedPolicy = ReadBoolean(root, "isOutdatedPolicy"),
+            BatchId = batchId,
+            PublishedAt = publishedAt,
+            IsPending = ReadBoolean(root, "isPending"),
+            IsLegacySnapshot = ReadBoolean(root, "isLegacySnapshot"),
+            OverallLeader = ReadCompactEntryOrNull(root, "overallLeader"),
+            ValueRecommendation = ReadCompactEntryOrNull(root, "valueRecommendation"),
+            OverallTop = ReadCompactListItems(root, "overallTop"),
+            AutonomousDeliveryTop = ReadCompactListItems(root, "autonomousDeliveryTop"),
+            BackendTop = ReadCompactListItems(root, "backendTop"),
+            FrontendTop = ReadCompactListItems(root, "frontendTop"),
+            KnowledgeTop = ReadCompactListItems(root, "knowledgeTop"),
+            AestheticTop = ReadCompactListItems(root, "aestheticTop"),
+            MaintainabilityTop = ReadCompactListItems(root, "maintainabilityTop"),
+            AutonomousExecution = ae
+        };
+    }
+
+    private static IReadOnlyList<ModelRadarListItem> ReadCompactListItems(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var list = new List<ModelRadarListItem>(array.GetArrayLength());
+        foreach (var item in array.EnumerateArray())
+        {
+            RequireKind(item, JsonValueKind.Object);
+            var position = RequirePositiveInt32(item, "position");
+            var score = ReadScore(item, "score");
+            var entry = ReadCompactEntryOrNull(item, "entry") ?? throw new SchemaException();
+            list.Add(new ModelRadarListItem(position, entry, score));
+        }
+
+        return list.ToArray();
+    }
+
+    private static ModelRadarEntry? ReadCompactEntryOrNull(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        RequireKind(element, JsonValueKind.Object);
+        var metrics = new Dictionary<ModelRadarCategory, ModelRadarMetrics>();
+        if (element.TryGetProperty("metrics", out var metricsObj) && metricsObj.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in metricsObj.EnumerateObject())
+            {
+                if (!Enum.TryParse<ModelRadarCategory>(prop.Name, out var category)) continue;
+                RequireKind(prop.Value, JsonValueKind.Object);
+                var elapsed = ReadOptionalNonNegativeInt64(prop.Value, "elapsedMs");
+                var cost = ReadOptionalNonNegativeDouble(prop.Value, "costUsd");
+                metrics[category] = new ModelRadarMetrics(elapsed, cost);
+            }
+        }
+
+        TryGetInt32(element, "publishedPosition", out var publishedPosition);
+        TryGetInt32(element, "rank", out var rank);
+        TryGetInt32(element, "backendRank", out var backendRank);
+        int? totalTurns = TryGetInt32(element, "totalTurns", out var turns) ? turns : null;
+
+        return new ModelRadarEntry
+        {
+            PublishedPosition = publishedPosition,
+            Rank = rank,
+            BackendRank = backendRank,
+            Id = RequireString(element, "id"),
+            Model = RequireString(element, "model"),
+            DisplayName = ReadRawString(element, "displayName"),
+            ModelDisplayName = ReadRawString(element, "modelDisplayName"),
+            ReasoningEffort = RequireString(element, "reasoningEffort"),
+            DisplayReasoningEffort = ReadRawString(element, "displayReasoningEffort"),
+            ConnectionId = ReadRawString(element, "connectionId"),
+            ReleaseDate = ReadRawString(element, "releaseDate"),
+            IsRecentHighlight = ReadBoolean(element, "isRecentHighlight"),
+            Route = ReadRawString(element, "route"),
+            OverallScore = ReadScore(element, "overallScore"),
+            AutonomousDeliveryScore = ReadScore(element, "autonomousDeliveryScore"),
+            BackendScore = ReadScore(element, "backendScore"),
+            FrontendScore = ReadScore(element, "frontendScore"),
+            KnowledgeScore = ReadScore(element, "knowledgeScore"),
+            AestheticScore = ReadScore(element, "aestheticScore"),
+            MaintainabilityScore = ReadScore(element, "maintainabilityScore"),
+            TotalTurns = totalTurns,
+            ElapsedMilliseconds = ReadOptionalNonNegativeInt64(element, "elapsedMilliseconds"),
+            EstimatedReferenceCostUsd = ReadOptionalNonNegativeDouble(element, "estimatedReferenceCostUsd"),
+            Metrics = metrics.ToFrozenDictionary(),
+            DecisionTags = ReadStringArray(element, "decisionTags").ToArray()
+        };
+    }
+
+    private static string ReadRawString(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return string.Empty;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new SchemaException();
+        }
+
+        return value.GetString() ?? string.Empty;
+    }
+
+    private static bool ReadBoolean(JsonElement parent, string name) =>
+        parent.TryGetProperty(name, out var value) &&
+        value.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+        value.GetBoolean();
+
     private static bool HasValueTag(ModelRadarEntry entry) =>
         entry.DecisionTags.Contains("value", StringComparer.Ordinal);
 
@@ -705,7 +1390,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
 
     private static string? TryGetOptionalString(JsonElement parent, string name)
     {
-        if (!parent.TryGetProperty(name, out var value))
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
         {
             return null;
         }
@@ -716,7 +1401,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
         }
 
         var text = value.GetString();
-        return string.IsNullOrWhiteSpace(text) ? throw new SchemaException() : text;
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private static int RequirePositiveInt32(JsonElement parent, string name)
@@ -765,8 +1450,8 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
                element.ValueKind == JsonValueKind.String &&
                DateTimeOffset.TryParse(
                    element.GetString(),
-                   System.Globalization.CultureInfo.InvariantCulture,
-                   System.Globalization.DateTimeStyles.RoundtripKind,
+                   CultureInfo.InvariantCulture,
+                   DateTimeStyles.RoundtripKind,
                    out value);
     }
 
@@ -830,7 +1515,7 @@ public sealed class ModelRadarService : IModelRadarService, IDisposable
 
     private static IReadOnlyList<string> ReadStringArray(JsonElement parent, string name)
     {
-        if (!parent.TryGetProperty(name, out var element))
+        if (!parent.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
         {
             return [];
         }

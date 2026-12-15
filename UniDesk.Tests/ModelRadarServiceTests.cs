@@ -269,9 +269,9 @@ public sealed class ModelRadarServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RefreshAsync_ShouldRejectResponsesOverOneMiB()
+    public async Task RefreshAsync_ShouldRejectResponsesOverEightMiB()
     {
-        var body = new string('x', 1024 * 1024 + 1);
+        var body = new string('x', ModelRadarService.MaximumResponseBytes + 1);
         using var handler = new RecordingHandler(_ => Task.FromResult(
             new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -283,6 +283,118 @@ public sealed class ModelRadarServiceTests : IDisposable
 
         AssertStatus(result, "ResponseTooLarge");
         Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_WithEtagNotModified_ShouldReuseCompactCacheWithoutDownloadingBody()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+        var t1 = t0.AddHours(6);
+        var cachePath = CachePath();
+        var root = ModelRadarPublicationTests.Publication(
+            new JsonObject
+            {
+                ["candidate_id"] = "codex-local:gpt-6.3-astra:max",
+                ["model_id"] = "gpt-6.3-astra",
+                ["reasoning_effort"] = "max",
+                ["connection_id"] = "codex-local",
+                ["score_policy"] = "five-axis",
+                ["overall_score"] = 75.46,
+                ["backend_score"] = 70.03,
+                ["frontend_score"] = 79.713,
+                ["mainline_closure_score"] = 86.44,
+                ["knowledge_score"] = null,
+                ["aesthetic_score"] = 66,
+                ["maintainability_score"] = 70
+            });
+        root["qualityPolicy"] = "five-axis-b25-f20-mc25-a15-m15-backend7-sql25-gorm20-mainline-c2c3-cube-once-half-up-20261130";
+        root["displayNames"]!["gpt-6.3-astra"] = "GPT-6.3 Astra";
+        root["newModelIds"] = new JsonArray("gpt-6.3-astra");
+        root["modelReleaseDates"] = new JsonObject { ["gpt-6.3-astra"] = "2026-12-10" };
+        root["metrics"]!["codex-local:gpt-6.3-astra:max"] = new JsonObject
+        {
+            ["overall"] = new JsonObject
+            {
+                ["elapsed_ms"] = 980000,
+                ["estimated_api_cost_usd"] = 18.42,
+                ["cost_coverage"] = "estimated"
+            },
+            ["mainline_closure"] = new JsonObject
+            {
+                ["elapsed_ms"] = 410000,
+                ["estimated_api_cost_usd"] = 7.15,
+                ["cost_coverage"] = "complete"
+            }
+        };
+        root["autonomousExecution"] = new JsonObject
+        {
+            ["board_id"] = "autonomous-execution",
+            ["published_at"] = "2026-12-14T13:12:03.525Z",
+            ["revision"] = "rev-1",
+            ["rows"] = new JsonArray(
+                new JsonObject
+                {
+                    ["candidate_id"] = "codex-local:gpt-6.3-astra:medium",
+                    ["model_id"] = "gpt-6.3-astra",
+                    ["display_name"] = "GPT-6.3 Astra",
+                    ["reasoning_effort"] = "medium",
+                    ["summary"] = new JsonObject
+                    {
+                        ["score"] = 83.03,
+                        ["subaxes"] = new JsonObject
+                        {
+                            ["delivery"] = new JsonObject { ["score"] = 99.53 },
+                            ["resilience"] = new JsonObject { ["score"] = 98.48 },
+                            ["risk_handling"] = new JsonObject { ["score"] = 63.37 },
+                            ["verification"] = new JsonObject { ["score"] = 97.41 },
+                            ["execution_economy"] = new JsonObject { ["score"] = 26.99 }
+                        }
+                    },
+                    ["insights"] = new JsonObject
+                    {
+                        ["cost_coverage"] = "complete",
+                        ["total_cost_usd"] = 12.5,
+                        ["total_elapsed_seconds"] = 1800.0,
+                        ["total_turns"] = 32
+                    }
+                })
+        };
+
+        const string etag = "\"test-etag-v3\"";
+        using var firstHandler = new RecordingHandler(_ =>
+        {
+            var response = JsonResponse(root);
+            response.Headers.TryAddWithoutValidation("ETag", etag);
+            return Task.FromResult(response);
+        });
+        using var firstClient = new HttpClient(firstHandler);
+        var firstResult = await CreateService(firstClient, cachePath, t0).RefreshAsync(CancellationToken.None);
+
+        AssertStatus(firstResult, "Success");
+        Assert.True(firstResult.Snapshot!.UsesAutonomousDeliveryAxis);
+        Assert.Equal("GPT-6.3 Astra", firstResult.Snapshot.OverallLeader!.ModelDisplayName);
+        Assert.True(firstResult.Snapshot.OverallLeader.IsRecentHighlight);
+        Assert.Equal("2026-12-10", firstResult.Snapshot.OverallLeader.ReleaseDate);
+        Assert.Equal(18.42, firstResult.Snapshot.OverallLeader.EstimatedReferenceCostUsd);
+        Assert.Equal(86.44, firstResult.Snapshot.AutonomousDeliveryTop[0].Score);
+        Assert.NotNull(firstResult.Snapshot.AutonomousExecution);
+        Assert.Equal(83.03, firstResult.Snapshot.AutonomousExecution!.OverallLeader!.OverallScore);
+        Assert.True(new FileInfo(cachePath).Length < 32 * 1024);
+
+        string? observedIfNoneMatch = null;
+        using var secondHandler = new RecordingHandler(req =>
+        {
+            observedIfNoneMatch = req.Headers.IfNoneMatch.ToString();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+        });
+        using var secondClient = new HttpClient(secondHandler);
+        var secondResult = await CreateService(secondClient, cachePath, t1).RefreshAsync(CancellationToken.None);
+
+        AssertStatus(secondResult, "Success");
+        Assert.Equal(etag, observedIfNoneMatch);
+        Assert.Equal(t1, secondResult.CachedAtUtc);
+        Assert.Equal(75.46, secondResult.Snapshot!.OverallLeader!.OverallScore);
+        Assert.Equal(83.03, secondResult.Snapshot.AutonomousExecution!.OverallLeader!.OverallScore);
     }
 
     [Fact]

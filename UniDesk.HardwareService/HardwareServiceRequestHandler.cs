@@ -28,6 +28,11 @@ public sealed class HardwareServiceRequestHandler
                     $"Unsupported protocol {request.ProtocolVersion}."));
             }
 
+            if (_source is HardwareSnapshotState cachedState)
+            {
+                return cachedState.GetSerializedResponse(request.Command);
+            }
+
             var snapshot = _source.GetSnapshot();
             if (request.Command == HardwareServiceCommand.GetStatus)
             {

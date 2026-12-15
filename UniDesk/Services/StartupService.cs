@@ -28,14 +28,27 @@ public class StartupService : IStartupService
 
     private readonly INotificationService _notificationService;
     private readonly ILocalizationService? _localizationService;
+    private readonly ISettingsService? _settingsService;
+    private const string LegacyScheduledTasksCleanedKey = "LegacyScheduledTasksCleaned";
 
     public StartupService(
         INotificationService notificationService,
-        ILocalizationService? localizationService = null)
+        ILocalizationService? localizationService = null,
+        ISettingsService? settingsService = null)
     {
         _notificationService = notificationService;
         _localizationService = localizationService;
+        _settingsService = settingsService;
     }
+
+    private bool IsLegacyScheduledTasksCleaned =>
+        string.Equals(
+            _settingsService?.GetValue(LegacyScheduledTasksCleanedKey, "false"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+
+    private void MarkLegacyScheduledTasksCleaned() =>
+        _settingsService?.SetValue(LegacyScheduledTasksCleanedKey, "true");
 
     public bool IsEnabled => HasCurrentStartupEntry() || HasLegacyStartupEntry();
 
@@ -57,6 +70,7 @@ public class StartupService : IStartupService
             }
 
             DeleteLegacyStartupEntries();
+            MarkLegacyScheduledTasksCleaned();
             return true;
         }
         catch (Exception ex)
@@ -84,6 +98,7 @@ public class StartupService : IStartupService
                 removed |= DeleteScheduledTask(taskName);
             }
 
+            MarkLegacyScheduledTasksCleaned();
             return removed || !IsEnabled;
         }
         catch (Exception ex)
@@ -104,25 +119,50 @@ public class StartupService : IStartupService
             {
                 Enable();
             }
+            else if (!IsLegacyScheduledTasksCleaned)
+            {
+                MarkLegacyScheduledTasksCleaned();
+            }
         }
         else if (IsEnabled)
         {
             Disable();
         }
+        else if (!IsLegacyScheduledTasksCleaned)
+        {
+            MarkLegacyScheduledTasksCleaned();
+        }
     }
 
-    private static bool HasCurrentStartupEntry()
+    private bool HasCurrentStartupEntry()
     {
-        return IsRegisteredInRunKey(RegistryValueName)
-               || IsOwnedScheduledTask(@"\UniDesk")
+        if (IsRegisteredInRunKey(RegistryValueName))
+        {
+            return true;
+        }
+
+        if (IsLegacyScheduledTasksCleaned)
+        {
+            return false;
+        }
+
+        return IsOwnedScheduledTask(@"\UniDesk")
                || IsOwnedScheduledTask("UniDesk");
     }
 
-    private static bool HasLegacyStartupEntry()
+    private bool HasLegacyStartupEntry()
     {
-        return IsRegisteredInRunKey("LumiDesk")
-               || IsRegisteredInRunKey("VsirDesk")
-               || IsOwnedScheduledTask(@"\LumiDesk")
+        if (IsRegisteredInRunKey("LumiDesk") || IsRegisteredInRunKey("VsirDesk"))
+        {
+            return true;
+        }
+
+        if (IsLegacyScheduledTasksCleaned)
+        {
+            return false;
+        }
+
+        return IsOwnedScheduledTask(@"\LumiDesk")
                || IsOwnedScheduledTask("LumiDesk")
                || IsOwnedScheduledTask(@"\VsirDesk")
                || IsOwnedScheduledTask("VsirDesk");

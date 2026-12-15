@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,6 +15,7 @@ namespace UniDesk;
 public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
+    private readonly IWindowService _windowService;
     private readonly ISettingsService _settingsService;
     private readonly IClipboardMonitorService _clipboardMonitorService;
     private readonly IMonitorWorkAreaProvider _monitorWorkAreas;
@@ -21,11 +23,12 @@ public partial class MainWindow : Window
     private bool _initialBoundsApplied;
     private bool _isApplyingMonitorBounds;
     private bool _isDragging;
+    private bool _isSessionLocked;
     private MonitorWorkArea? _currentMonitor;
     private double CollapsedPanelHeight => _viewModel.CompactLayout.WindowHeight;
     private const double MinimumCompactHeight = 48;
     private const double WorkAreaMargin = 16;
-    private const double WindowCornerRadius = 16;
+    private const double WindowCornerRadius = 8;
 
     public bool AllowShutdown { get; set; }
 
@@ -39,19 +42,43 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         _viewModel = viewModel;
+        _windowService = windowService;
         _settingsService = settingsService;
         _clipboardMonitorService = clipboardMonitorService;
         _monitorWorkAreas = monitorWorkAreas ?? Win32MonitorWorkAreaProvider.Instance;
-        _ = windowService;
 
         AppIconHelper.ApplyWindowIcon(this);
         DesktopWidgetWindowHelper.Configure(this);
 
         SourceInitialized += MainWindow_OnSourceInitialized;
         LocationChanged += MainWindow_OnLocationChanged;
+        IsVisibleChanged += MainWindow_OnIsVisibleChanged;
+        SystemEvents.SessionSwitch += SystemEvents_OnSessionSwitch;
         _viewModel.PropertyChanged += ViewModel_OnPropertyChanged;
         _viewModel.Search.FocusRequested += Search_OnFocusRequested;
         _viewModel.TodoSearchResultActivated += ViewModel_OnTodoSearchResultActivated;
+    }
+
+    private void MainWindow_OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        SyncHostSuspensionState();
+
+    private void SystemEvents_OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock)
+        {
+            _isSessionLocked = true;
+            Dispatcher.BeginInvoke(SyncHostSuspensionState);
+        }
+        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+        {
+            _isSessionLocked = false;
+            Dispatcher.BeginInvoke(SyncHostSuspensionState);
+        }
+    }
+
+    private void SyncHostSuspensionState()
+    {
+        _viewModel.SetHostSuspensionState(isWindowHidden: !IsVisible, isSessionLocked: _isSessionLocked);
     }
 
     private void MainWindow_OnSourceInitialized(object? sender, EventArgs e)
@@ -63,6 +90,12 @@ public partial class MainWindow : Window
 
         _initialBoundsApplied = true;
         ApplyInitialWindowBounds();
+        FrostedGlassHelper.Apply(this, _viewModel.FrostedGlassEnabled);
+    }
+
+    public void SetFrostedGlass(bool enabled)
+    {
+        FrostedGlassHelper.Apply(this, enabled);
     }
 
     private void ViewModel_OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -200,6 +233,7 @@ public partial class MainWindow : Window
         UpdateWindowContainerClip();
         _viewModel.ApplyWindowSettings();
         _clipboardMonitorService.Start(this);
+        SyncHostSuspensionState();
         ApplyModuleLayout();
     }
 
@@ -233,6 +267,30 @@ public partial class MainWindow : Window
         menu.HorizontalOffset = -96;
         menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    private void GlobalSearchBox_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_viewModel.Search.IsOpen)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Down)
+        {
+            _viewModel.Search.MoveSelection(1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up)
+        {
+            _viewModel.Search.MoveSelection(-1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
+        {
+            _ = _viewModel.Search.ActivateSelectedAsync();
+            e.Handled = true;
+        }
     }
 
     private void MainWindow_OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -407,6 +465,51 @@ public partial class MainWindow : Window
 
     private void MinimizeButton_OnClick(object sender, RoutedEventArgs e) => Hide();
 
+    private void LeftResizeThumb_OnDragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (_viewModel.IsWindowLocked || _viewModel.IsPanelCollapsed)
+        {
+            return;
+        }
+
+        var targetWidth = Math.Clamp(Width - e.HorizontalChange, MinWidth, MaxWidth);
+        var delta = targetWidth - Width;
+        if (Math.Abs(delta) < 0.5)
+        {
+            return;
+        }
+
+        Left -= delta;
+        Width = targetWidth;
+    }
+
+    private void RightResizeThumb_OnDragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (_viewModel.IsWindowLocked || _viewModel.IsPanelCollapsed)
+        {
+            return;
+        }
+
+        var targetWidth = Math.Clamp(Width + e.HorizontalChange, MinWidth, MaxWidth);
+        if (Math.Abs(targetWidth - Width) < 0.5)
+        {
+            return;
+        }
+
+        Width = targetWidth;
+    }
+
+    private void ResizeThumb_OnDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (_viewModel.IsWindowLocked || _viewModel.IsPanelCollapsed)
+        {
+            return;
+        }
+
+        _viewModel.UpdatePanelWidth(Width);
+        SaveWindowPosition();
+    }
+
     private void DragMoveAndFinalize()
     {
         _isDragging = true;
@@ -417,6 +520,7 @@ public partial class MainWindow : Window
         finally
         {
             _isDragging = false;
+            _windowService.SnapToEdge();
             var monitor = _monitorWorkAreas.GetForWindow(new WindowInteropHelper(this).Handle);
             ApplyPanelCollapseState(monitor);
         }
@@ -456,6 +560,8 @@ public partial class MainWindow : Window
 
         if (AllowShutdown)
         {
+            IsVisibleChanged -= MainWindow_OnIsVisibleChanged;
+            SystemEvents.SessionSwitch -= SystemEvents_OnSessionSwitch;
             _viewModel.Search.FocusRequested -= Search_OnFocusRequested;
             _viewModel.TodoSearchResultActivated -= ViewModel_OnTodoSearchResultActivated;
             _clipboardMonitorService.Stop();

@@ -30,10 +30,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly ITodoBackupService _todoBackupService;
     private readonly ISensorDiagnosticsService _sensorDiagnosticsService;
     private readonly IHardwareMonitoringMaintenanceService _hardwareMonitoringMaintenanceService;
+    private readonly IClipboardMonitorService _clipboardMonitorService;
     private readonly ISystemThemeService _systemThemeService;
     private readonly IMonitorWorkAreaProvider _monitorWorkAreas;
     private bool _disposed;
     private bool _isLoadingModuleSettings;
+    private bool _isWindowHidden;
+    private bool _isSessionLocked;
+    private bool IsHostSuspended => _isWindowHidden || _isSessionLocked;
 
     private static readonly JsonSerializerOptions ModuleSettingsJsonOptions = new()
     {
@@ -56,6 +60,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private double _windowOpacity = 0.70;
+
+    [ObservableProperty]
+    private bool _frostedGlassEnabled = true;
 
     [ObservableProperty]
     private double _panelWidth = 320;
@@ -139,6 +146,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _todoBackupService = todoBackupService;
         _sensorDiagnosticsService = sensorDiagnosticsService;
         _hardwareMonitoringMaintenanceService = hardwareMonitoringMaintenanceService;
+        _clipboardMonitorService = clipboardMonitorService;
         _systemThemeService = systemThemeService;
         _monitorWorkAreas = monitorWorkAreas ?? Win32MonitorWorkAreaProvider.Instance;
         _localizationService.LanguageChanged += LocalizationService_OnLanguageChanged;
@@ -176,7 +184,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ModelRadar = new ModelRadarViewModel(modelRadarService, localizationService);
         Search = new SearchViewModel(searchService, localizationService, ActivateSearchResultAsync);
         LoadSettings();
-        _layoutService.LoadOrGetDefault();
 
         if (IsModuleEnabled(DashboardModuleIds.QuickNotes))
         {
@@ -196,6 +203,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         IsTopMost = _settingsService.GetSetting("TopMost", true);
         WindowOpacity = _settingsService.GetSetting("WindowOpacity", 0.70);
+        FrostedGlassEnabled = _settingsService.GetSetting(FrostedGlassHelper.SettingKey, true);
         IsWindowLocked = _settingsService.GetSetting("WindowLocked", false);
         IsPanelCollapsed = _settingsService.GetSetting("PanelCollapsed", false);
         var recommendedSize = PanelSizePolicy.GetRecommendedSize(
@@ -348,9 +356,29 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsModuleEnabled(string moduleId) =>
         ModuleSettings.FirstOrDefault(module => module.ModuleId == moduleId)?.IsEnabled ?? true;
 
-    public bool IsModuleActive(string moduleId) => IsPanelCollapsed
-        ? ModuleSettings.Any(module => module.ModuleId == moduleId && DashboardModuleCatalog.IsCompactEnabled(module))
-        : IsModuleEnabled(moduleId);
+    public bool IsModuleActive(string moduleId)
+    {
+        if (IsHostSuspended)
+        {
+            return false;
+        }
+
+        return IsPanelCollapsed
+            ? ModuleSettings.Any(module => module.ModuleId == moduleId && DashboardModuleCatalog.IsCompactEnabled(module))
+            : IsModuleEnabled(moduleId);
+    }
+
+    public void SetHostSuspensionState(bool isWindowHidden, bool isSessionLocked)
+    {
+        if (_isWindowHidden == isWindowHidden && _isSessionLocked == isSessionLocked)
+        {
+            return;
+        }
+
+        _isWindowHidden = isWindowHidden;
+        _isSessionLocked = isSessionLocked;
+        ApplyModuleRuntimeState();
+    }
 
     public void UpdatePanelWidth(double width)
     {
@@ -424,6 +452,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         HardwareMonitor.IsEnabled = IsModuleActive(DashboardModuleIds.HardwareMonitor);
         TimeWeather.IsEnabled = IsModuleActive(DashboardModuleIds.TimeWeather);
         _ = ModelRadar.SetEnabledAsync(IsModuleActive(DashboardModuleIds.ModelRadar));
+
+        var clipboardListening = !_isSessionLocked &&
+                                 IsModuleEnabled(DashboardModuleIds.QuickText) &&
+                                 (_settingsService == null ||
+                                  _settingsService.GetSetting(QuickTextService.HistoryEnabledSettingKey, true));
+        _clipboardMonitorService?.SetListeningEnabled(clipboardListening);
+
         if (TimeWeather.IsEnabled && !TimeWeather.HasWeatherData)
         {
             _ = TimeWeather.InitializeAsync();
@@ -556,6 +591,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         LoadSettings();
         _windowService.SetTopMost(IsTopMost);
         _windowService.SetOpacity(WindowOpacity);
+        _windowService.SetFrostedGlass(FrostedGlassEnabled);
         _windowService.SetWidth(PanelWidth);
         if (!IsPanelCollapsed)
         {

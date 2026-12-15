@@ -115,9 +115,35 @@
     <sys:String x:Key="ModelRadar.OfflineHint">Se muestra la caché sin conexión. Los datos pueden estar desactualizados.</sys:String>
     <sys:String x:Key="ModelRadar.ViewFullRanking">Ver clasificación completa</sys:String>
     <sys:String x:Key="ModelRadar.PublicBenchmarkDisclaimer">Referencia de evaluación pública. El rendimiento real puede variar según la cuenta, la ruta y el endpoint.</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoard">Código</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoard">Agente</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoardToolTip">Clasificación de programación de cinco ejes</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoardToolTip">Clasificación de ejecución autónoma</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryCategory">Entr.</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryScore">Entrega autónoma</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceCategory">Resil.</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceScore">Resiliencia</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingCategory">Riesgo</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingScore">Gestión de riesgos</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationCategory">Verif.</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationScore">Verificación</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyCategory">Econ.</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyScore">Economía de ejecución</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousBasis">Puntuaciones de ejecución autónoma</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousRankingDescription">Ejecución autónoma · Mejor nivel por modelo</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDimensionSummaryFormat" xml:space="preserve">Backend {0} · Frontend {1} · Entrega {2}&#x0a;Estética {3} · Mantenibilidad {4}</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousExecutionSummaryFormat" xml:space="preserve">Entrega {0} · Resiliencia {1} · Riesgo {2}&#x0a;Verificación {3} · Economía {4}</sys:String>
+    <sys:String x:Key="ModelRadar.ReleaseDate">Lanzamiento del modelo</sys:String>
+    <sys:String x:Key="ModelRadar.TotalTurns">Turnos de ejecución</sys:String>
     <sys:String x:Key="Module.NoEnabled">No hay módulos activos. Actívalos en Ajustes.</sys:String>
 
     <sys:String x:Key="Weather.AirFallback">Aire --</sys:String>
+    <sys:String x:Key="Weather.Refresh">Actualizar clima</sys:String>
+    <sys:String x:Key="Todo.QuickAddPlaceholder">Escribe una tarea y pulsa Enter…</sys:String>
+    <sys:String x:Key="Todo.ClearCompleted">Limpiar completadas</sys:String>
+    <sys:String x:Key="Todo.ToggleComplete">Cambiar estado</sys:String>
+    <sys:String x:Key="Shortcut.OpenLocation">Abrir ubicación</sys:String>
+    <sys:String x:Key="Shortcut.AddUrlFromClipboard">Añadir URL del portapapeles</sys:String>
     <sys:String x:Key="Weather.ConfigureApiKey">Configura la API Key en Ajustes</sys:String>
     <sys:String x:Key="Weather.LoadFailed">No se pudo cargar el clima. Revisa la red o la API.</sys:String>
     <sys:String x:Key="Weather.RefreshFailed">No se pudo actualizar el clima. Revisa la red y la API.</sys:String>
@@ -252,6 +278,7 @@
     <sys:String x:Key="Settings.LightThemeScheme">Tema para modo claro</sys:String>
     <sys:String x:Key="Settings.DarkThemeScheme">Tema para modo oscuro</sys:String>
     <sys:String x:Key="Settings.DisplayTitle">Título</sys:String>
+    <sys:String x:Key="Settings.FrostedGlass">Efecto de cristal esmerilado</sys:String>
     <sys:String x:Key="Settings.WindowOpacity">Opacidad de ventana</sys:String>
     <sys:String x:Key="Settings.PanelWidth">Ancho del panel</sys:String>
     <sys:String x:Key="Settings.PanelHeight">Alto del panel</sys:String>

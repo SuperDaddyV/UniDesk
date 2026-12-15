@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -18,6 +19,8 @@ public class WeatherService : IWeatherService, IDisposable
     private readonly object _refreshLock = new();
     private readonly SemaphoreSlim _cacheWriteLock = new(1, 1);
     private readonly SemaphoreSlim _cityChangeLock = new(1, 1);
+    private readonly ConcurrentDictionary<string, (string Id, string Lat, string Lon)> _cityLocationCache =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private WeatherInfo? _cachedWeather;
     private DateTime _lastFetchTime;
@@ -129,6 +132,7 @@ public class WeatherService : IWeatherService, IDisposable
             }
 
             var locationId = location.Value.Id;
+            var airPath = $"/airquality/v1/current/{location.Value.Lat}/{location.Value.Lon}";
 
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsCurrentWeatherRequest(city, cityGeneration, expectedRefreshCts))
@@ -136,14 +140,29 @@ public class WeatherService : IWeatherService, IDisposable
                 return null;
             }
 
-            var weatherResponse = await _apiClient.GetAsync(
+            var weatherTask = _apiClient.GetAsync(
                 "/v7/weather/now",
                 $"location={locationId}",
                 cancellationToken,
                 legacyHost: "devapi.qweather.com",
                 legacyPath: "/v7/weather/now");
-            var weatherResult = DeserializeJson<QWeatherNowResponse>(weatherResponse);
+            var forecastTask = GetOptionalEndpointAsync(
+                "/v7/weather/3d",
+                $"location={locationId}",
+                cancellationToken,
+                legacyHost: "devapi.qweather.com",
+                legacyPath: "/v7/weather/3d",
+                sourceName: "WeatherService.GetWeather.Forecast");
+            var airTask = GetOptionalEndpointAsync(
+                airPath,
+                "",
+                cancellationToken,
+                legacyHost: "devapi.qweather.com",
+                legacyPath: airPath,
+                sourceName: "WeatherService.GetWeather.AirQuality");
 
+            var weatherResponse = await weatherTask;
+            var weatherResult = DeserializeJson<QWeatherNowResponse>(weatherResponse);
             if (weatherResult?.Code != "200")
             {
                 if (!IsCurrentWeatherRequest(city, cityGeneration, expectedRefreshCts))
@@ -166,34 +185,10 @@ public class WeatherService : IWeatherService, IDisposable
                     markExpired: true);
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!IsCurrentWeatherRequest(city, cityGeneration, expectedRefreshCts))
-            {
-                return null;
-            }
-
-            var forecastResponse = await _apiClient.GetAsync(
-                "/v7/weather/3d",
-                $"location={locationId}",
-                cancellationToken,
-                legacyHost: "devapi.qweather.com",
-                legacyPath: "/v7/weather/3d");
-            var forecastResult = DeserializeJson<QWeatherForecastResponse>(forecastResponse);
+            await Task.WhenAll(forecastTask, airTask);
+            var forecastResult = DeserializeJson<QWeatherForecastResponse>(await forecastTask);
             var todayForecast = forecastResult?.Daily?.FirstOrDefault();
-
-            if (!IsCurrentWeatherRequest(city, cityGeneration, expectedRefreshCts))
-            {
-                return null;
-            }
-
-            var airPath = $"/airquality/v1/current/{location.Value.Lat}/{location.Value.Lon}";
-            var airResponse = await _apiClient.GetAsync(
-                airPath,
-                "",
-                cancellationToken,
-                legacyHost: "devapi.qweather.com",
-                legacyPath: airPath);
-            var airResult = DeserializeJson<QWeatherAirQualityResponse>(airResponse);
+            var airResult = DeserializeJson<QWeatherAirQualityResponse>(await airTask);
 
             if (!IsCurrentWeatherRequest(city, cityGeneration, expectedRefreshCts))
             {
@@ -574,8 +569,42 @@ public class WeatherService : IWeatherService, IDisposable
             : null;
     }
 
+    private async Task<string?> GetOptionalEndpointAsync(
+        string pathOnCustomHost,
+        string query,
+        CancellationToken cancellationToken,
+        string legacyHost,
+        string legacyPath,
+        string sourceName)
+    {
+        try
+        {
+            return await _apiClient.GetAsync(
+                pathOnCustomHost,
+                query,
+                cancellationToken,
+                legacyHost: legacyHost,
+                legacyPath: legacyPath);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning($"辅助天气接口降级跳过：{ex.GetType().Name}", sourceName);
+            return null;
+        }
+    }
+
     private async Task<(string Id, string Lat, string Lon)?> GetCityLocationAsync(string city, CancellationToken cancellationToken)
     {
+        var cacheKey = city.Trim();
+        if (!string.IsNullOrEmpty(cacheKey) && _cityLocationCache.TryGetValue(cacheKey, out var cachedLocation))
+        {
+            return cachedLocation;
+        }
+
         var response = await _apiClient.GetAsync(
             "/geo/v2/city/lookup",
             $"location={Uri.EscapeDataString(city)}",
@@ -589,7 +618,18 @@ public class WeatherService : IWeatherService, IDisposable
             var loc = result.Locations[0];
             if (!string.IsNullOrEmpty(loc.Id) && !string.IsNullOrEmpty(loc.Lat) && !string.IsNullOrEmpty(loc.Lon))
             {
-                return (loc.Id, loc.Lat, loc.Lon);
+                var resolved = (loc.Id, loc.Lat, loc.Lon);
+                if (!string.IsNullOrEmpty(cacheKey))
+                {
+                    if (_cityLocationCache.Count >= 32)
+                    {
+                        _cityLocationCache.Clear();
+                    }
+
+                    _cityLocationCache[cacheKey] = resolved;
+                }
+
+                return resolved;
             }
         }
 

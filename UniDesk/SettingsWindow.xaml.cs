@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
     private const double DragChromeHeight = 56;
     private const double DefaultMinimumHeight = 420;
     private const double WorkAreaMargin = 24;
+    private const double WindowCornerRadius = 8;
 
     public SettingsWindow(
         SettingsViewModel viewModel,
@@ -42,6 +43,7 @@ public partial class SettingsWindow : Window
         _ = ownerWidth;
         _ = ownerHeight;
         SourceInitialized += SettingsWindow_OnSourceInitialized;
+        Loaded += SettingsWindow_OnLoaded;
 
         _viewModel.RequestClose += _requestCloseHandler;
     }
@@ -61,6 +63,26 @@ public partial class SettingsWindow : Window
         var workArea = _monitorWorkAreas.GetForWindow(targetHandle).WorkArea;
         ApplySizeFromWorkArea(workArea);
         SetDefaultPosition(owner, workArea);
+        FrostedGlassHelper.Apply(this, _viewModel.FrostedGlassEnabled);
+    }
+
+    private void SettingsWindow_OnLoaded(object sender, RoutedEventArgs e) =>
+        UpdateDialogRootClip();
+
+    private void DialogRoot_OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateDialogRootClip();
+
+    private void UpdateDialogRootClip()
+    {
+        if (DialogRoot.ActualWidth <= 0 || DialogRoot.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        DialogRoot.Clip = new RectangleGeometry(
+            new Rect(0, 0, DialogRoot.ActualWidth, DialogRoot.ActualHeight),
+            WindowCornerRadius,
+            WindowCornerRadius);
     }
 
     private void OnRequestClose(object? sender, bool saved)

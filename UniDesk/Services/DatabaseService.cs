@@ -109,21 +109,21 @@ public class DatabaseService : IDatabaseService
 
     private static async Task EnableWalAsync(SqliteConnection connection)
     {
-        var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode=WAL";
-        await command.ExecuteScalarAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;";
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task ExecuteConnectionCommandAsync(SqliteConnection connection, string sql)
     {
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync();
     }
 
     private static async Task<bool> HasUserTablesAsync(SqliteConnection connection)
     {
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText =
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'";
         return Convert.ToInt32(await command.ExecuteScalarAsync()) > 0;
@@ -131,7 +131,7 @@ public class DatabaseService : IDatabaseService
 
     private static async Task<string?> GetDatabaseVersionAsync(SqliteConnection connection)
     {
-        var tableCheck = connection.CreateCommand();
+        await using var tableCheck = connection.CreateCommand();
         tableCheck.CommandText =
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Settings'";
         if (Convert.ToInt32(await tableCheck.ExecuteScalarAsync()) == 0)
@@ -139,7 +139,7 @@ public class DatabaseService : IDatabaseService
             return null;
         }
 
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM Settings WHERE Key = 'DatabaseVersion'";
         var result = await command.ExecuteScalarAsync();
         return result?.ToString();
@@ -686,7 +686,7 @@ public class DatabaseService : IDatabaseService
         using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText = sql;
 
         for (int i = 0; i < parameters.Length; i++)
@@ -705,7 +705,7 @@ public class DatabaseService : IDatabaseService
         using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText = sql;
 
         for (int i = 0; i < parameters.Length; i++)
@@ -714,7 +714,7 @@ public class DatabaseService : IDatabaseService
         }
 
         var results = new List<T>();
-        using var reader = await command.ExecuteReaderAsync();
+        await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
             results.Add(map(reader));
@@ -731,7 +731,7 @@ public class DatabaseService : IDatabaseService
         using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        var command = connection.CreateCommand();
+        await using var command = connection.CreateCommand();
         command.CommandText = sql;
 
         for (int i = 0; i < parameters.Length; i++)
@@ -739,7 +739,7 @@ public class DatabaseService : IDatabaseService
             command.Parameters.AddWithValue($"@p{i}", parameters[i] ?? DBNull.Value);
         }
 
-        using var reader = await command.ExecuteReaderAsync();
+        await using var reader = await command.ExecuteReaderAsync();
         if (await reader.ReadAsync())
         {
             return map(reader);

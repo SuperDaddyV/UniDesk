@@ -73,7 +73,7 @@ public sealed class CompactDashboardRevisionTests
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         var categories = xml.Descendants().Single(item => (string?)item.Attribute(x + "Name") == "RadarCategories");
         var buttons = categories.Elements().Where(item => item.Name.LocalName == "Button").ToArray();
-        Assert.Equal(new[] { "Overall", "Knowledge", "Backend", "Aesthetic", "Frontend", "Maintainability" },
+        Assert.Equal(new[] { "Overall", "AutonomousDelivery", "Backend", "Aesthetic", "Frontend", "Maintainability" },
             buttons.Select(button => ((string)button.Attribute("CommandParameter")!).Split('.')[^1].TrimEnd('}')));
         Assert.All(buttons, button => Assert.True((string?)button.Attribute("Grid.Row") is null or "0"));
         Assert.DoesNotContain("ValueDecision", xml.ToString());

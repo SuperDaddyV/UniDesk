@@ -43,6 +43,7 @@ public sealed class GpuEngineCounterReader : IDisposable
     private readonly IGpuEngineCounterSource _source;
     private readonly ReaderFailureBackoff _backoff;
     private readonly Dictionary<string, IGpuEngineCounter> _counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, GpuEngineInstanceIdentity> _parsedIdentities = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _lastSampleUtc;
     private bool _disposed;
 
@@ -86,11 +87,28 @@ public sealed class GpuEngineCounterReader : IDisposable
 
             try
             {
-                var instanceNames = _source.GetInstanceNames()
-                    .Where(name => TryParseInstanceName(name, out _))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-                if (instanceNames.Length == 0)
+                var rawInstanceNames = _source.GetInstanceNames();
+                var instanceNames = new List<string>(rawInstanceNames.Count);
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var name in rawInstanceNames)
+                {
+                    if (!seen.Add(name))
+                    {
+                        continue;
+                    }
+
+                    if (_parsedIdentities.ContainsKey(name))
+                    {
+                        instanceNames.Add(name);
+                    }
+                    else if (TryParseInstanceName(name, out var parsedIdentity))
+                    {
+                        _parsedIdentities[name] = parsedIdentity;
+                        instanceNames.Add(name);
+                    }
+                }
+
+                if (instanceNames.Count == 0)
                 {
                     _backoff.RecordFailure("GPU Engine counter instances were not found.");
                     return Unavailable(
@@ -244,6 +262,14 @@ public sealed class GpuEngineCounterReader : IDisposable
             _counters[missing].Dispose();
             _counters.Remove(missing);
         }
+
+        if (_parsedIdentities.Count > active.Count * 2 + 64)
+        {
+            foreach (var stale in _parsedIdentities.Keys.Where(name => !active.Contains(name)).ToArray())
+            {
+                _parsedIdentities.Remove(stale);
+            }
+        }
     }
 
     public void Dispose()
@@ -268,9 +294,24 @@ public sealed class GpuEngineCounterReader : IDisposable
 
     private sealed class WindowsGpuEngineCounterSource : IGpuEngineCounterSource
     {
+        private static readonly TimeSpan InstanceListCacheDuration = TimeSpan.FromSeconds(12);
         private readonly PerformanceCounterCategory _category = new("GPU Engine");
+        private IReadOnlyList<string> _cachedNames = [];
+        private long _lastRefreshTick = long.MinValue;
 
-        public IReadOnlyList<string> GetInstanceNames() => _category.GetInstanceNames();
+        public IReadOnlyList<string> GetInstanceNames()
+        {
+            var now = Environment.TickCount64;
+            if (_cachedNames.Count > 0 &&
+                now - _lastRefreshTick < (long)InstanceListCacheDuration.TotalMilliseconds)
+            {
+                return _cachedNames;
+            }
+
+            _cachedNames = _category.GetInstanceNames();
+            _lastRefreshTick = now;
+            return _cachedNames;
+        }
 
         public IGpuEngineCounter CreateCounter(string instanceName) =>
             new WindowsGpuEngineCounter(instanceName);

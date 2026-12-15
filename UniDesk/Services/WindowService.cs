@@ -106,6 +106,23 @@ public class WindowService : IWindowService
         }
     }
 
+    public void SetFrostedGlass(bool enabled)
+    {
+        _mainWindow?.SetFrostedGlass(enabled);
+        if (Application.Current == null)
+        {
+            return;
+        }
+
+        foreach (var window in Application.Current.Windows)
+        {
+            if (window is SettingsWindow settingsWindow)
+            {
+                FrostedGlassHelper.Apply(settingsWindow, enabled);
+            }
+        }
+    }
+
     public double GetCurrentWidth() => _mainWindow?.ActualWidth ?? IWindowService.MinPanelWidth;
 
     public void SnapToEdge()

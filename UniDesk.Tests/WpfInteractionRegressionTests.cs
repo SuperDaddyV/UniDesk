@@ -338,7 +338,7 @@ public class WpfInteractionRegressionTests
         Assert.Contains("x:Class=\"UniDesk.Controls.ModelRadarModuleView\"", radarXaml, StringComparison.Ordinal);
         Assert.Contains("<Path", radarXaml, StringComparison.Ordinal);
         Assert.Contains("Data=", radarXaml, StringComparison.Ordinal);
-        Assert.Contains("https://modeldial.com/radar", radarXaml, StringComparison.Ordinal);
+        Assert.Contains("https://modeldial.com/leaderboard/coding", radarXaml, StringComparison.Ordinal);
         Assert.Contains("https://modeldial.com/data-license", radarXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Logo", radarXaml, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<Image", radarXaml, StringComparison.OrdinalIgnoreCase);
@@ -380,22 +380,14 @@ public class WpfInteractionRegressionTests
         Assert.True(fullRankingLink.Success);
         Assert.Contains("FontWeight=\"SemiBold\"", fullRankingLink.Value, StringComparison.Ordinal);
 
-        foreach (var configuration in new[]
-                 {
-                     new
-                     {
-                         Name = "OverallConfigurationLine",
-                         EffortBinding = "{Binding OverallDecision.ReasoningEffort, Mode=OneWay}"
-                     }
-                 })
-        {
-            var configurationLine = Regex.Match(
-                radarXaml,
-                $"<TextBlock x:Name=\"{configuration.Name}\"[\\s\\S]*?</TextBlock>");
-            Assert.True(configurationLine.Success);
-            Assert.Contains(configuration.EffortBinding, configurationLine.Value, StringComparison.Ordinal);
-            Assert.Contains("FontWeight=\"Bold\"", configurationLine.Value, StringComparison.Ordinal);
-        }
+        var configurationLine = Regex.Match(
+            radarXaml,
+            "<TextBlock x:Name=\"OverallConfigurationLine\"[\\s\\S]*?</TextBlock>");
+        Assert.True(configurationLine.Success);
+        Assert.Contains("{Binding OverallDecision.ModelName, Mode=OneWay}", configurationLine.Value, StringComparison.Ordinal);
+        Assert.Contains("FontWeight=\"Bold\"", configurationLine.Value, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"OverallReasoningEffortText\"", radarXaml, StringComparison.Ordinal);
+        Assert.Contains("{Binding OverallDecision.ReasoningEffort}", radarXaml, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -19,4 +19,6 @@ public interface IWindowService
     void AnimateWidth(double width, Action? onCompleted = null);
     void SetOpacity(double opacity);
     double GetCurrentWidth();
+    void SnapToEdge() { }
+    void SetFrostedGlass(bool enabled) { }
 }

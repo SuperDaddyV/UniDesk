@@ -16,6 +16,8 @@ public partial class QuickNotesViewModel : ObservableObject
     private readonly ILocalizationService _localizationService;
     private readonly Func<double> _getPanelWidth;
     private readonly Func<QuickNote?, bool> _showEditor;
+    private readonly bool _hasCustomEditor;
+    private readonly Dictionary<int, QuickNoteEditorWindow> _openEditors = new();
     private readonly Action<string> _setClipboard;
     private int _notesLoadGeneration;
     private int _quickNotesLoadGeneration;
@@ -38,9 +40,9 @@ public partial class QuickNotesViewModel : ObservableObject
         _notificationService = notificationService;
         _localizationService = localizationService;
         _getPanelWidth = getPanelWidth;
+        _hasCustomEditor = showEditor != null;
         _showEditor = showEditor ?? ShowEditor;
         _setClipboard = setClipboard ?? Clipboard.SetText;
-        _ = ReloadLegacyNotesAsync();
     }
 
     [RelayCommand]
@@ -114,16 +116,28 @@ public partial class QuickNotesViewModel : ObservableObject
     [RelayCommand]
     private void NewQuickNote()
     {
-        _showEditor(null);
-        _ = ReloadAsync();
+        if (_hasCustomEditor)
+        {
+            _showEditor(null);
+            _ = ReloadAsync();
+            return;
+        }
+
+        ShowModelessEditor(null);
     }
 
     [RelayCommand]
     private void EditQuickNote(QuickNote? note)
     {
         if (note == null) return;
-        _showEditor(note);
-        _ = ReloadAsync();
+        if (_hasCustomEditor)
+        {
+            _showEditor(note);
+            _ = ReloadAsync();
+            return;
+        }
+
+        ShowModelessEditor(note);
     }
 
     [RelayCommand]
@@ -223,10 +237,55 @@ public partial class QuickNotesViewModel : ObservableObject
             return;
         }
 
-        if (_showEditor(note))
+        if (_hasCustomEditor)
         {
-            await ReloadAsync();
+            if (_showEditor(note))
+            {
+                await ReloadAsync();
+            }
+
+            return;
         }
+
+        ShowModelessEditor(note);
+    }
+
+    private void ShowModelessEditor(QuickNote? note)
+    {
+        if (note is { Id: > 0 } existing &&
+            _openEditors.TryGetValue(existing.Id, out var activeWindow) &&
+            activeWindow.IsLoaded)
+        {
+            activeWindow.Activate();
+            activeWindow.Focus();
+            return;
+        }
+
+        var viewModel = note == null
+            ? new QuickNoteEditorViewModel(_quickNoteService, _notificationService, _localizationService)
+            : new QuickNoteEditorViewModel(_quickNoteService, _notificationService, _localizationService, note);
+        var window = new QuickNoteEditorWindow(viewModel, _getPanelWidth())
+        {
+            Owner = App.Current?.MainWindow,
+            ShowInTaskbar = false
+        };
+
+        if (note is { Id: > 0 } tracked)
+        {
+            _openEditors[tracked.Id] = window;
+        }
+
+        window.Closed += (_, _) =>
+        {
+            if (note is { Id: > 0 } closedNote)
+            {
+                _openEditors.Remove(closedNote.Id);
+            }
+
+            _ = ReloadAsync();
+        };
+        window.Show();
+        window.Activate();
     }
 
     private bool ShowEditor(QuickNote? note)

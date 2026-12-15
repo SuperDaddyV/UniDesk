@@ -2,19 +2,35 @@ using System.Runtime.InteropServices;
 
 namespace UniDesk.Services;
 
-public sealed class AmdAdlGpuReader
+public sealed class AmdAdlGpuReader : IDisposable
 {
     private const int SensorGpuTemperatureEdge = 8;
     private const int SensorGpuActivity = 19;
+    private const int SensorGpuTemperatureHotspot = 27;
+
     private readonly ADLMainMemoryAlloc _allocCallback = Alloc;
     private bool _initialized;
+    private bool _disposed;
     private IntPtr _context = IntPtr.Zero;
+    private CachedAdapter? _cachedAdapter;
 
     public GpuMetrics Read()
     {
+        if (_disposed)
+        {
+            return GpuMetrics.Empty;
+        }
+
         try
         {
             if (!EnsureInitialized()) return GpuMetrics.Empty;
+
+            if (_cachedAdapter is { } cached && TryReadAdapterMetrics(cached, out var cachedMetrics))
+            {
+                return cachedMetrics;
+            }
+
+            _cachedAdapter = null;
             if (ADL2_Adapter_NumberOfAdapters_Get(_context, out var count) != 0 || count <= 0) return GpuMetrics.Empty;
 
             var size = Marshal.SizeOf<AdapterInfo>();
@@ -32,7 +48,7 @@ public sealed class AmdAdlGpuReader
                 {
                     var info = Marshal.PtrToStructure<AdapterInfo>(IntPtr.Add(ptr, i * size));
                     if (string.IsNullOrEmpty(info.strAdapterName) ||
-                        info.strAdapterName.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) < 0)
+                        !info.strAdapterName.Contains("AMD", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
@@ -40,45 +56,15 @@ public sealed class AmdAdlGpuReader
                     ADL2_Adapter_Active_Get(_context, info.iAdapterIndex, out var active);
                     if (active != 1 && i != 0) continue;
 
-                    var data = new ADLPMLogDataOutput
-                    {
-                        size = Marshal.SizeOf<ADLPMLogDataOutput>(),
-                        sensors = new ADLSingleSensorData[256]
-                    };
+                    var candidate = new CachedAdapter(
+                        info.iAdapterIndex,
+                        info.strAdapterName,
+                        FormatDeviceId(info.iVendorID, info.iBusNumber, info.iDeviceNumber, info.iFunctionNumber));
 
-                    if (ADL2_New_QueryPMLogData_Get(_context, info.iAdapterIndex, ref data) != 0) continue;
-
-                    double? temp = null;
-                    double? usage = null;
-                    if (data.sensors[SensorGpuTemperatureEdge].supported != 0 &&
-                        SensorSelection.IsValidTemperature(data.sensors[SensorGpuTemperatureEdge].value))
+                    if (TryReadAdapterMetrics(candidate, out var metrics))
                     {
-                        temp = data.sensors[SensorGpuTemperatureEdge].value;
-                    }
-
-                    if (data.sensors[SensorGpuActivity].supported != 0 &&
-                        SensorSelection.IsValidPercentage(data.sensors[SensorGpuActivity].value))
-                    {
-                        usage = data.sensors[SensorGpuActivity].value;
-                    }
-
-                    if (temp.HasValue || usage.HasValue)
-                    {
-                        var deviceId = FormatDeviceId(
-                            info.iVendorID,
-                            info.iBusNumber,
-                            info.iDeviceNumber,
-                            info.iFunctionNumber);
-                        return new GpuMetrics(
-                            usage,
-                            temp,
-                            info.strAdapterName,
-                            20,
-                            true,
-                            usageSource: usage.HasValue ? "AMD ADL" : null,
-                            usageDeviceId: usage.HasValue ? deviceId : null,
-                            temperatureSource: temp.HasValue ? "AMD ADL" : null,
-                            temperatureDeviceId: temp.HasValue ? deviceId : null);
+                        _cachedAdapter = candidate;
+                        return metrics;
                     }
                 }
             }
@@ -92,6 +78,57 @@ public sealed class AmdAdlGpuReader
         }
 
         return GpuMetrics.Empty;
+    }
+
+    private bool TryReadAdapterMetrics(CachedAdapter adapter, out GpuMetrics metrics)
+    {
+        metrics = GpuMetrics.Empty;
+        var data = new ADLPMLogDataOutput
+        {
+            size = Marshal.SizeOf<ADLPMLogDataOutput>(),
+            sensors = new ADLSingleSensorData[256]
+        };
+
+        if (ADL2_New_QueryPMLogData_Get(_context, adapter.AdapterIndex, ref data) != 0)
+        {
+            return false;
+        }
+
+        double? temp = null;
+        double? usage = null;
+        if (data.sensors[SensorGpuTemperatureEdge].supported != 0 &&
+            SensorSelection.IsValidTemperature(data.sensors[SensorGpuTemperatureEdge].value))
+        {
+            temp = data.sensors[SensorGpuTemperatureEdge].value;
+        }
+        else if (data.sensors[SensorGpuTemperatureHotspot].supported != 0 &&
+                 SensorSelection.IsValidTemperature(data.sensors[SensorGpuTemperatureHotspot].value))
+        {
+            temp = data.sensors[SensorGpuTemperatureHotspot].value;
+        }
+
+        if (data.sensors[SensorGpuActivity].supported != 0 &&
+            SensorSelection.IsValidPercentage(data.sensors[SensorGpuActivity].value))
+        {
+            usage = data.sensors[SensorGpuActivity].value;
+        }
+
+        if (!temp.HasValue && !usage.HasValue)
+        {
+            return false;
+        }
+
+        metrics = new GpuMetrics(
+            usage,
+            temp,
+            adapter.AdapterName,
+            20,
+            true,
+            usageSource: usage.HasValue ? "AMD ADL" : null,
+            usageDeviceId: usage.HasValue ? adapter.DeviceId : null,
+            temperatureSource: temp.HasValue ? "AMD ADL" : null,
+            temperatureDeviceId: temp.HasValue ? adapter.DeviceId : null);
+        return true;
     }
 
     public static string FormatDeviceId(int vendorId, int bus, int device, int function) =>
@@ -112,12 +149,29 @@ public sealed class AmdAdlGpuReader
         }
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _cachedAdapter = null;
+        if (_context != IntPtr.Zero)
+        {
+            try { _ = ADL2_Main_Control_Destroy(_context); } catch { }
+            _context = IntPtr.Zero;
+        }
+    }
+
+    private readonly record struct CachedAdapter(int AdapterIndex, string AdapterName, string DeviceId);
+
     private static IntPtr Alloc(int size) => Marshal.AllocHGlobal(size);
 
     private delegate IntPtr ADLMainMemoryAlloc(int size);
 
     [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern int ADL2_Main_Control_Create(ADLMainMemoryAlloc callback, int enumConnectedAdapters, out IntPtr context);
+
+    [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int ADL2_Main_Control_Destroy(IntPtr context);
 
     [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern int ADL2_Adapter_NumberOfAdapters_Get(IntPtr context, out int count);

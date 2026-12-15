@@ -61,6 +61,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private double _windowOpacity;
 
     [ObservableProperty]
+    private bool _frostedGlassEnabled = true;
+
+    [ObservableProperty]
     private double _panelWidth;
 
     [ObservableProperty]
@@ -231,6 +234,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             var recommendedSize = PanelSizePolicy.GetRecommendedSize(GetCurrentWorkArea().WorkArea);
             StartupEnabled = ReadStartupSetting();
             WindowOpacity = _settingsService.GetSetting("WindowOpacity", 0.70);
+            FrostedGlassEnabled = _settingsService.GetSetting(FrostedGlassHelper.SettingKey, true);
             PanelWidth = _settingsService.GetSetting("PanelWidth", recommendedSize.Width);
             PanelHeight = _settingsService.GetSetting("PanelHeight", recommendedSize.Height);
             FontScale = _settingsService.GetSetting("FontScale", 1.0);
@@ -280,6 +284,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _originalSettings["ColorSchemeDark"] = ColorSchemeDark;
         _originalSettings["Startup"] = StartupEnabled.ToString();
         _originalSettings["WindowOpacity"] = WindowOpacity.ToString(CultureInfo.InvariantCulture);
+        _originalSettings[FrostedGlassHelper.SettingKey] = FrostedGlassEnabled.ToString();
         _originalSettings["PanelWidth"] = PanelWidth.ToString(CultureInfo.InvariantCulture);
         _originalSettings["PanelHeight"] = PanelHeight.ToString(CultureInfo.InvariantCulture);
         _originalSettings["FontScale"] = FontScale.ToString(CultureInfo.InvariantCulture);
@@ -466,6 +471,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnWindowOpacityChanged(double value) => ApplyWindowPreview();
 
+    partial void OnFrostedGlassEnabledChanged(bool value) => ApplyWindowPreview();
+
     partial void OnPanelWidthChanged(double value)
     {
         if (!_isLoading)
@@ -646,6 +653,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         _windowService.SetOpacity(WindowOpacity);
+        _windowService.SetFrostedGlass(FrostedGlassEnabled);
         _windowService.SetWidth(PanelWidth);
         if (!_mainWindowViewModel.IsPanelCollapsed)
         {
@@ -653,6 +661,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         _mainWindowViewModel.WindowOpacity = WindowOpacity;
+        _mainWindowViewModel.FrostedGlassEnabled = FrostedGlassEnabled;
         _mainWindowViewModel.PanelWidth = PanelWidth;
         _mainWindowViewModel.PanelHeight = PanelHeight;
         _mainWindowViewModel.FontScale = FontScale;
@@ -798,6 +807,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 ["ColorSchemeDark"] = AppColorSchemeCatalog.NormalizeId(ColorSchemeDark),
                 ["Startup"] = StartupEnabled.ToString(),
                 ["WindowOpacity"] = WindowOpacity.ToString(CultureInfo.InvariantCulture),
+                [FrostedGlassHelper.SettingKey] = FrostedGlassEnabled.ToString(),
                 ["PanelWidth"] = PanelWidth.ToString(CultureInfo.InvariantCulture),
                 ["PanelHeight"] = PanelHeight.ToString(CultureInfo.InvariantCulture),
                 ["FontScale"] = FontScale.ToString(CultureInfo.InvariantCulture),
@@ -909,6 +919,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ColorSchemeDark = "DarkGrey";
         StartupEnabled = true;
         WindowOpacity = 0.70;
+        FrostedGlassEnabled = true;
         var recommendedSize = PanelSizePolicy.GetRecommendedSize(GetCurrentWorkArea().WorkArea);
         PanelWidth = PanelSizePolicy.ClampPreferredWidth(recommendedSize.Width);
         PanelHeight = PanelSizePolicy.ClampPreferredHeight(recommendedSize.Height);
@@ -1152,6 +1163,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             if (_originalSettings.TryGetValue("WindowOpacity", out var opacity))
             {
                 WindowOpacity = double.Parse(opacity, CultureInfo.InvariantCulture);
+            }
+
+            if (_originalSettings.TryGetValue(FrostedGlassHelper.SettingKey, out var frostedGlass))
+            {
+                FrostedGlassEnabled = bool.Parse(frostedGlass);
             }
 
             if (_originalSettings.TryGetValue("PanelWidth", out var width))

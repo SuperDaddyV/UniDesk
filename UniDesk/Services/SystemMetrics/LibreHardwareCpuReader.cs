@@ -11,6 +11,7 @@ namespace UniDesk.Services;
 
 public sealed class LibreHardwareCpuReader : IDisposable
 {
+    private static readonly Lazy<string> CachedProcessPrivilegeText = new(ResolveProcessPrivilegeText);
     private readonly ILibreHardwareComputerHost _host;
     private readonly bool _ownsHost;
     private readonly bool _refreshBeforeRead;
@@ -221,20 +222,24 @@ public sealed class LibreHardwareCpuReader : IDisposable
         using var searcher = new ManagementObjectSearcher(
             "root\\WMI",
             "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+        using var collection = searcher.Get();
 
-        foreach (ManagementObject item in searcher.Get())
+        foreach (ManagementObject item in collection)
         {
-            var name = item["InstanceName"]?.ToString();
-            var rawValue = item["CurrentTemperature"];
-            if (rawValue == null)
+            using (item)
             {
-                continue;
-            }
+                var name = item["InstanceName"]?.ToString();
+                var rawValue = item["CurrentTemperature"];
+                if (rawValue == null)
+                {
+                    continue;
+                }
 
-            var celsius = Convert.ToDouble(rawValue, CultureInfo.InvariantCulture) / 10d - 273.15d;
-            sensors.Add(new CpuTemperatureSensorCandidate(
-                string.IsNullOrWhiteSpace(name) ? "ACPI Thermal Zone" : $"ACPI {name}",
-                celsius));
+                var celsius = Convert.ToDouble(rawValue, CultureInfo.InvariantCulture) / 10d - 273.15d;
+                sensors.Add(new CpuTemperatureSensorCandidate(
+                    string.IsNullOrWhiteSpace(name) ? "ACPI Thermal Zone" : $"ACPI {name}",
+                    celsius));
+            }
         }
 
         return sensors;
@@ -248,6 +253,7 @@ public sealed class LibreHardwareCpuReader : IDisposable
         }
     }
 
+    [Conditional("DEBUG")]
     private void LogCpuSensors(
         string? hardwareName,
         IReadOnlyCollection<CpuUsageSensorCandidate> loadSensors,
@@ -312,7 +318,9 @@ public sealed class LibreHardwareCpuReader : IDisposable
         Logger.LogInfo(message, "SystemMetricsService.Cpu");
     }
 
-    private static string GetProcessPrivilegeText()
+    private static string GetProcessPrivilegeText() => CachedProcessPrivilegeText.Value;
+
+    private static string ResolveProcessPrivilegeText()
     {
         try
         {

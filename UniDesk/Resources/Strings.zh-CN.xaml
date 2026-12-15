@@ -115,9 +115,35 @@
     <sys:String x:Key="ModelRadar.OfflineHint">当前显示离线缓存，数据可能已过期。</sys:String>
     <sys:String x:Key="ModelRadar.ViewFullRanking">查看完整榜单</sys:String>
     <sys:String x:Key="ModelRadar.PublicBenchmarkDisclaimer">公共评测参考，实际表现可能因账号、路由和端点而异。</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoard">编程</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoard">执行</sys:String>
+    <sys:String x:Key="ModelRadar.CodingBoardToolTip">五维编程评测榜单</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionBoardToolTip">自主执行评测榜单</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryCategory">交付</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDeliveryScore">自主交付</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceCategory">韧性</sys:String>
+    <sys:String x:Key="ModelRadar.ResilienceScore">执行韧性</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingCategory">风险</sys:String>
+    <sys:String x:Key="ModelRadar.RiskHandlingScore">风险处理</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationCategory">验证</sys:String>
+    <sys:String x:Key="ModelRadar.VerificationScore">验证闭环</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyCategory">经济</sys:String>
+    <sys:String x:Key="ModelRadar.ExecutionEconomyScore">执行经济性</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousBasis">自主执行评分</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousRankingDescription">自主执行五子维，按每模型最佳档位</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousDimensionSummaryFormat" xml:space="preserve">后端 {0} · 前端 {1} · 交付 {2}&#x0a;审美 {3} · 维护 {4}</sys:String>
+    <sys:String x:Key="ModelRadar.AutonomousExecutionSummaryFormat" xml:space="preserve">交付 {0} · 韧性 {1} · 风险 {2}&#x0a;验证 {3} · 经济 {4}</sys:String>
+    <sys:String x:Key="ModelRadar.ReleaseDate">模型发布</sys:String>
+    <sys:String x:Key="ModelRadar.TotalTurns">执行轮次</sys:String>
     <sys:String x:Key="Module.NoEnabled">暂无启用模块，请在设置中开启</sys:String>
 
     <sys:String x:Key="Weather.AirFallback">空气 --</sys:String>
+    <sys:String x:Key="Weather.Refresh">刷新天气</sys:String>
+    <sys:String x:Key="Todo.QuickAddPlaceholder">输入待办，回车添加…</sys:String>
+    <sys:String x:Key="Todo.ClearCompleted">清理已完成</sys:String>
+    <sys:String x:Key="Todo.ToggleComplete">切换完成状态</sys:String>
+    <sys:String x:Key="Shortcut.OpenLocation">打开所在位置</sys:String>
+    <sys:String x:Key="Shortcut.AddUrlFromClipboard">从剪贴板添加网址</sys:String>
     <sys:String x:Key="Weather.ConfigureApiKey">请在设置中配置 API Key</sys:String>
     <sys:String x:Key="Weather.LoadFailed">天气加载失败，请检查网络或 API 配置</sys:String>
     <sys:String x:Key="Weather.RefreshFailed">天气刷新失败，请检查网络与 API 配置。</sys:String>
@@ -252,6 +278,7 @@
     <sys:String x:Key="Settings.LightThemeScheme">浅色模式使用</sys:String>
     <sys:String x:Key="Settings.DarkThemeScheme">深色模式使用</sys:String>
     <sys:String x:Key="Settings.DisplayTitle">标题名称</sys:String>
+    <sys:String x:Key="Settings.FrostedGlass">磨砂毛玻璃效果</sys:String>
     <sys:String x:Key="Settings.WindowOpacity">窗口透明度</sys:String>
     <sys:String x:Key="Settings.PanelWidth">面板宽度</sys:String>
     <sys:String x:Key="Settings.PanelHeight">面板高度</sys:String>

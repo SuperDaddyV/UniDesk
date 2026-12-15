@@ -30,21 +30,21 @@ UniDesk 是一款面向 Windows 的桌面侧边栏工具。展开时，它把信
 
 ## 下载与安装
 
-**[下载 UniDesk v2.2.4（Windows x64）](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.4/UniDesk_Setup_2.2.4.exe)**
+**[下载 UniDesk v2.2.5（Windows x64）](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.5/UniDesk_Setup_2.2.5.exe)**
 
-[查看 v2.2.4 Release](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.4) ·
-[SHA256SUMS.txt](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.4/SHA256SUMS.txt) ·
-[release-manifest.json](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.4/release-manifest.json)
+[查看 v2.2.5 Release](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.5) ·
+[SHA256SUMS.txt](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.5/SHA256SUMS.txt) ·
+[release-manifest.json](https://github.com/SuperDaddyV/UniDesk/releases/download/v2.2.5/release-manifest.json)
 
 > [!NOTE]
-> `v2.2.4` 安装包和 UniDesk 一方二进制文件为 `Authenticode: NotSigned`。Windows 可能显示 SmartScreen 或企业策略提示；请从本仓库 Release 下载并核对 SHA-256。
-> 本地候选已获用户验收；最终正式包的手动安装、升级、卸载及多屏／提权场景仍未验证，覆盖边界见[发布测试矩阵](docs/release-test-matrix-2.2.4.md)。
+> `v2.2.5` 安装包和 UniDesk 一方二进制文件为 `Authenticode: NotSigned`。Windows 可能显示 SmartScreen 或企业策略提示；请从本仓库 Release 下载并核对 SHA-256。
+> 本地候选已通过审查与验证；最终正式包的手动安装、升级、卸载及多屏／提权场景仍未验证，覆盖边界见[发布测试矩阵](docs/release-test-matrix-2.2.5.md)。
 
 | 项目 | 支持范围 |
 | --- | --- |
 | 系统 | 仍在 Microsoft 支持周期内的 Windows 11 x64 |
 | 长期服务版本 | Windows 10 Enterprise／IoT Enterprise LTSC 2021 或更新版本 x64 |
-| 安装包 | `UniDesk_Setup_2.2.4.exe` |
+| 安装包 | `UniDesk_Setup_2.2.5.exe` |
 | SHA-256 | 以 Release 同页的 `SHA256SUMS.txt` 为准 |
 
 <details>
@@ -60,23 +60,23 @@ UniDesk 是一款面向 Windows 的桌面侧边栏工具。展开时，它把信
 
 ## 功能概览
 
-v2.2.4 更新：修复覆盖升级时取消勾选硬件组件导致既有服务被移除的问题；雷达适配 v3 权重与同分排名，补充耗时、费用、评测来源、新测标记及官方详情／分类榜单链接。详见[发布说明](docs/release-unidesk.md#v224)。
+v2.2.5 更新：全面减负优化（后台托盘／锁屏自动休眠、硬件服务 15 秒空闲休眠与零截断管道、移除 32.3 MB 嵌入字体瘦身至约 111 MB）；模型雷达升级 ModelDial v3 编程／执行双榜、`ETag 304` 零下载刷新与单行精简底栏；新增 Windows 11 原生圆角磨砂毛玻璃、光学高光描边、等宽数字与 `2px` 硬件负载条，并全面升级搜索、待办、便签、快捷文本与快捷方式高频交互。详见[发布说明](docs/release-unidesk.md#v225)。
 
 | 能力 | 主要内容 |
 | --- | --- |
-| 信息一览 | 时间、日期、农历、天气、空气质量、湿度和桌面日历 |
-| 硬件状态 | CPU／内存／GPU 使用率、CPU／GPU 温度、整机 RX／TX 网速；不可用数据安全显示为 `--` |
-| 任务记录 | 待办事项、优先级、时间提醒、多条自动保存便签、本地备份与还原 |
-| 快捷操作 | 拖拽添加应用、文件和文件夹，自由排序；剪贴板历史、常用短语和一键复制 |
-| 模型雷达 | 综合最高，以及综合／知识／后端／审美／前端／维护六类 Top 5，每类仅保留每模型最佳档位 |
-| 自由组合 | 模块显示、隐藏与排序，主题配色、透明度、尺寸、字体、置顶、锁定、收缩和开机自启 |
+| 信息一览 | 时间、日期、农历、天气、空气质量、湿度、右键手动刷新与可自动收起桌面日历 |
+| 硬件状态 | CPU／内存／GPU 使用率与极细负载条、CPU／GPU 温度、整机 RX／TX 网速；不可用数据安全显示为 `--` |
+| 任务记录 | 待办回车速记、优先级、逾期警示、右键菜单、非模态自动保存便签（悬停复制）、本地备份与还原 |
+| 快捷操作 | 拖拽／粘贴添加应用、文件、文件夹与 `http(s)://` 网址，自由排序；剪贴板历史、常用短语与悬停快捷操作 |
+| 模型雷达 | 支持 ModelDial v3 编程／执行双榜切换，展示综合榜首、五维指标与各分类 Top 5（含新测标记与官方详情链接） |
+| 自由组合 | 模块显示、隐藏与排序，Windows 11 磨砂毛玻璃开关、主题配色、透明度、边缘磁吸、侧边调宽、置顶、锁定与收缩 |
 
 全新安装默认启用时间天气、硬件监视、待办事项和快速便签；快捷方式、快捷文本和模型雷达默认关闭。升级会保留已有模块开关和排序。
 
 <details>
 <summary><strong>模型雷达的数据来源与边界</strong></summary>
 
-- 数据来自 [ModelDial Radar](https://modeldial.com/zh-CN/radar) 公开评测，并遵循其 [CC BY 4.0 数据许可](https://modeldial.com/data-license)。
+- 数据来自 [ModelDial](https://modeldial.com/leaderboard/coding) 公开评测，并遵循其 [CC BY 4.0 数据许可](https://modeldial.com/data-license)。
 - UniDesk 直接使用发布方评分，不重新计算评分或费用；模块设置支持分别选择展开和收起时的显示内容。
 - 模块关闭时不发起网络请求；启用后优先读取本地缓存，每 6 小时最多自动检查一次，也可以手动刷新。
 - 该模块只提供决策参考，不调用模型、不执行本地评测、不修改模型工具配置，也不代表合作或背书。
@@ -101,7 +101,7 @@ v2.2.4 更新：修复覆盖升级时取消勾选硬件组件导致既有服务�
 
 ## Code signing policy
 
-公开发布包遵循[代码签名政策](CODE_SIGNING_POLICY.md)。`v2.2.4` 使用单独批准、仅适用于该精确版本的未签名正式版例外，安装包状态为 `Authenticode: NotSigned`；SignPath 签名流程保留给未来版本。
+公开发布包遵循[代码签名政策](CODE_SIGNING_POLICY.md)。`v2.2.5` 使用单独批准、仅适用于该精确版本的未签名正式版例外，安装包状态为 `Authenticode: NotSigned`；SignPath 签名流程保留给未来版本。
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
@@ -126,7 +126,7 @@ dotnet run --project UniDesk\UniDesk.csproj
 制作安装包还需要 Inno Setup 6。请从干净工作区运行：
 
 ```powershell
-.\scripts\Build-Release.ps1 -Version 2.2.4
+.\scripts\Build-Release.ps1 -Version 2.2.5
 ```
 
 公开发布前必须通过未签名发布就绪门禁、人工矩阵和项目所有者批准；构建脚本不会自动创建 GitHub Release。完整规则见[发布说明](docs/release-unidesk.md)。

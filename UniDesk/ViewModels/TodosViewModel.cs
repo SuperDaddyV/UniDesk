@@ -28,7 +28,11 @@ public partial class TodosViewModel : ObservableObject
     [ObservableProperty]
     private string _collapsedPanelTodoDueText = string.Empty;
 
+    [ObservableProperty]
+    private string _quickAddTodoTitle = string.Empty;
+
     public bool HasCollapsedPanelTodo => CollapsedPanelTodo != null;
+    public bool HasCompletedTodos => Todos.Any(todo => todo.IsCompleted);
 
     public TodosViewModel(
         ITodoService todoService,
@@ -46,6 +50,61 @@ public partial class TodosViewModel : ObservableObject
 
     partial void OnCollapsedPanelTodoChanged(TodoItem? value) =>
         OnPropertyChanged(nameof(HasCollapsedPanelTodo));
+
+    [RelayCommand]
+    private async Task QuickAddTodoAsync()
+    {
+        var title = QuickAddTodoTitle?.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return;
+        }
+
+        try
+        {
+            var createdId = await _todoService.CreateTodoAsync(new TodoItem
+            {
+                Title = title,
+                Priority = TodoPriority.Medium,
+                CreatedAt = DateTime.Now
+            });
+            if (createdId > 0)
+            {
+                QuickAddTodoTitle = string.Empty;
+                await ReloadAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "TodosViewModel.QuickAddTodoAsync");
+            _notificationService.ShowWarningMessage(L("Common.OperationFailed"));
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearCompletedTodosAsync()
+    {
+        var completed = Todos.Where(todo => todo.IsCompleted).ToList();
+        if (completed.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var todo in completed)
+            {
+                await _todoService.DeleteTodoAsync(todo.Id);
+            }
+
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "TodosViewModel.ClearCompletedTodosAsync");
+            _notificationService.ShowWarningMessage(L("Common.OperationFailed"));
+        }
+    }
 
     [RelayCommand]
     private async Task AddTodoAsync()
@@ -121,6 +180,7 @@ public partial class TodosViewModel : ObservableObject
                 }
 
                 RefreshCollapsedPanelTodo();
+                OnPropertyChanged(nameof(HasCompletedTodos));
             }
 
             var dispatcher = Application.Current?.Dispatcher;

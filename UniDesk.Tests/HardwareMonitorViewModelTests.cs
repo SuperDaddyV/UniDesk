@@ -104,6 +104,34 @@ public class HardwareMonitorViewModelTests
         Assert.True(monitor.Disposed);
     }
 
+    [Fact]
+    public void LoadBars_ShouldScaleWithUsageAndFlagHighOrCriticalThresholds()
+    {
+        var monitor = new FakeMonitor();
+        using var viewModel = new HardwareMonitorViewModel(monitor);
+
+        monitor.Raise(new SystemMetricsSnapshot
+        {
+            CpuUsage = 50,
+            CpuTemperature = 65,
+            MemoryUsage = 88,
+            GpuUsage = 40,
+            GpuTemperature = 91
+        });
+
+        Assert.Equal(22.0, viewModel.CpuLoadBarWidth);
+        Assert.False(viewModel.IsCpuLoadHigh);
+        Assert.False(viewModel.IsCpuLoadCritical);
+
+        Assert.InRange(viewModel.MemoryLoadBarWidth, 38.5, 39.0);
+        Assert.True(viewModel.IsMemoryLoadHigh);
+        Assert.False(viewModel.IsMemoryLoadCritical);
+
+        Assert.Equal(17.6, viewModel.GpuLoadBarWidth);
+        Assert.False(viewModel.IsGpuLoadHigh);
+        Assert.True(viewModel.IsGpuLoadCritical);
+    }
+
     private sealed class FakeMonitor : ISystemMetricsMonitor
     {
         public event EventHandler<SystemMetricsSnapshot>? SnapshotAvailable;

@@ -12,22 +12,24 @@
                 <ResourceDictionary Source="Resources/Themes/Dark.xaml"/>
                 <ResourceDictionary Source="Resources/Strings.zh-CN.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <FontFamily x:Key="DisplayFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, pack://application:,,,/UniDesk;component/Resources/Fonts/#Source Han Sans SC, Microsoft YaHei UI</FontFamily>
-            <FontFamily x:Key="ModuleTitleFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, pack://application:,,,/UniDesk;component/Resources/Fonts/#Source Han Sans SC, Microsoft YaHei UI</FontFamily>
-            <FontFamily x:Key="BodyFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, pack://application:,,,/UniDesk;component/Resources/Fonts/#Source Han Sans SC, Microsoft YaHei UI</FontFamily>
-            <FontFamily x:Key="DataFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#JetBrains Mono, pack://application:,,,/UniDesk;component/Resources/Fonts/#Source Han Sans SC, Microsoft YaHei UI</FontFamily>
-            <FontFamily x:Key="CaptionFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, pack://application:,,,/UniDesk;component/Resources/Fonts/#Source Han Sans SC, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="DisplayFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="ModuleTitleFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="BodyFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="DataFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#JetBrains Mono, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="CaptionFontFamily">pack://application:,,,/UniDesk;component/Resources/Fonts/#Inter, Microsoft YaHei UI</FontFamily>
             <FontFamily x:Key="QWeatherIconsFont">pack://application:,,,/icon/QWeather-Icons-1.8.0/font/fonts/#qweather-icons</FontFamily>
             <helpers:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
             <helpers:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibilityConverter"/>
             <helpers:TodoDueTextConverter x:Key="TodoDueTextConverter"/>
             <helpers:TodoDueIsTodayConverter x:Key="TodoDueIsTodayConverter"/>
+            <helpers:TodoDueIsOverdueConverter x:Key="TodoDueIsOverdueConverter"/>
             <helpers:ShortcutIconConverter x:Key="ShortcutIconConverter"/>
             <helpers:BundledIconPathConverter x:Key="BundledIconPathConverter"/>
             <helpers:TodoPriorityToBrushConverter x:Key="TodoPriorityBrush"/>
             <helpers:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
             <helpers:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
             <helpers:StringEqualsConverter x:Key="StringEqualsConverter"/>
+            <helpers:ReferenceEqualsConverter x:Key="ReferenceEqualsConverter"/>
             <helpers:IntEqualsConverter x:Key="IntEqualsConverter"/>
             <Style x:Key="ModuleTitleIconBorderStyle" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>

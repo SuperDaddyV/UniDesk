@@ -207,6 +207,7 @@
                                      Style="{StaticResource GlassTextBoxStyle}"
                                      Text="{Binding Search.SearchText, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="{DynamicResource Search.Prompt}"
+                                     PreviewKeyDown="GlobalSearchBox_OnPreviewKeyDown"
                                      Padding="30,7,34,7"/>
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
@@ -232,10 +233,26 @@
                                         <ItemsControl ItemsSource="{Binding Items}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Style="{StaticResource GlassSearchResultButtonStyle}"
-                                                            HorizontalContentAlignment="Stretch"
+                                                    <Button HorizontalContentAlignment="Stretch"
                                                             Command="{Binding DataContext.Search.ActivateResultCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource GlassSearchResultButtonStyle}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Value="True">
+                                                                        <DataTrigger.Binding>
+                                                                            <MultiBinding Converter="{StaticResource ReferenceEqualsConverter}">
+                                                                                <Binding Path="."/>
+                                                                                <Binding Path="DataContext.Search.SelectedResult" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                                            </MultiBinding>
+                                                                        </DataTrigger.Binding>
+                                                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                                        <Setter Property="BorderThickness" Value="1"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
                                                         <Grid Margin="4,4">
                                                             <Grid.RowDefinitions>
                                                                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
@@ -321,5 +338,47 @@
                 </ScrollViewer>
             </Grid>
         </Border>
+        <Thumb x:Name="LeftResizeThumb"
+               Width="5"
+               HorizontalAlignment="Left"
+               Cursor="SizeWE"
+               Opacity="0"
+               DragDelta="LeftResizeThumb_OnDragDelta"
+               DragCompleted="ResizeThumb_OnDragCompleted">
+            <Thumb.Style>
+                <Style TargetType="Thumb">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsWindowLocked}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPanelCollapsed}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Thumb.Style>
+        </Thumb>
+        <Thumb x:Name="RightResizeThumb"
+               Width="5"
+               HorizontalAlignment="Right"
+               Cursor="SizeWE"
+               Opacity="0"
+               DragDelta="RightResizeThumb_OnDragDelta"
+               DragCompleted="ResizeThumb_OnDragCompleted">
+            <Thumb.Style>
+                <Style TargetType="Thumb">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsWindowLocked}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPanelCollapsed}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Thumb.Style>
+        </Thumb>
     </Grid>
 </Window>

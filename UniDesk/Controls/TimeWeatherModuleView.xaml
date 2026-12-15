@@ -118,6 +118,7 @@
                         </Viewbox.Style>
                         <TextBlock Text="{Binding ClockTimeText}"
                                    FontWeight="SemiBold"
+                                   Typography.NumeralAlignment="Tabular"
                                    Foreground="{DynamicResource PrimaryTextBrush}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -247,7 +248,14 @@
                   Grid.Row="0"
                   VerticalAlignment="Center"
                   HorizontalAlignment="Stretch"
-                  ClipToBounds="True">
+                  ClipToBounds="True"
+                  Tag="{Binding}">
+                <Grid.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{DynamicResource Weather.Refresh}"
+                                  Command="{Binding RefreshWeatherCommand}"/>
+                    </ContextMenu>
+                </Grid.ContextMenu>
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Margin" Value="0"/>
@@ -343,6 +351,7 @@
                                  HorizontalAlignment="Right">
                             <TextBlock Text="{Binding WeatherTemperature}"
                                    FontWeight="SemiBold"
+                                   Typography.NumeralAlignment="Tabular"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    HorizontalAlignment="Right">
                             <TextBlock.Style>
@@ -461,6 +470,7 @@
                     </TextBlock>
                     <TextBlock Grid.Column="2"
                                Text="{Binding WeatherRangeLine}"
+                               Typography.NumeralAlignment="Tabular"
                                VerticalAlignment="Center"
                                TextAlignment="Right">
                         <TextBlock.Style>
@@ -479,7 +489,13 @@
                 </Grid>
             </Grid>
 
-            <Grid x:Name="CompactWeatherSummary" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" ClipToBounds="True">
+            <Grid x:Name="CompactWeatherSummary" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" ClipToBounds="True" Tag="{Binding}">
+                <Grid.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{DynamicResource Weather.Refresh}"
+                                  Command="{Binding RefreshWeatherCommand}"/>
+                    </ContextMenu>
+                </Grid.ContextMenu>
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -512,6 +528,7 @@
                                        Visibility="{Binding UseWeatherIconImage, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                         </Grid>
                         <TextBlock Text="{Binding WeatherTemperature}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular"
                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding CompactWeatherLocationLine}" FontSize="10" Margin="0,3,0,0" TextAlignment="Center"
@@ -568,7 +585,7 @@
                                            Style="{StaticResource CompactBodyTextStyle}" FontSize="9"/>
                             </Border>
                             <TextBlock Grid.Column="3" Text="{Binding DataContext.ModelRadar.CompactOverallScoreText, RelativeSource={RelativeSource AncestorType=Window}}"
-                                       Style="{StaticResource CompactBodyTextStyle}" FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0"/>
+                                       Style="{StaticResource CompactBodyTextStyle}" FontSize="11" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Margin="6,0,0,0"/>
                         </Grid>
                         <TextBlock Text="{Binding DataContext.ModelRadar.CompactStatusText, RelativeSource={RelativeSource AncestorType=Window}}"
                                    Style="{StaticResource CompactBodyTextStyle}"
@@ -589,8 +606,13 @@
                         <Grid x:Name="CompactTodoSummary" ToolTip="{Binding DataContext.Todos.CollapsedPanelTodo.Title, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Grid Visibility="{Binding DataContext.Todos.HasCollapsedPanelTodo, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"
-                                         Fill="{Binding DataContext.Todos.CollapsedPanelTodo.Priority, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TodoPriorityBrush}}"/>
+                                <Button Style="{StaticResource GhostButtonStyle}" Width="18" Height="20" Padding="0" Margin="-3,0,4,0"
+                                        ToolTip="{DynamicResource Todo.ToggleComplete}"
+                                        Command="{Binding DataContext.Todos.ToggleTodoCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding DataContext.Todos.CollapsedPanelTodo, RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Fill="{Binding DataContext.Todos.CollapsedPanelTodo.Priority, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TodoPriorityBrush}}"/>
+                                </Button>
                                 <TextBlock x:Name="CompactTodoTitleText" Grid.Column="1" Style="{StaticResource CompactBodyTextStyle}"
                                            Text="{Binding DataContext.Todos.CollapsedPanelTodo.Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                 <TextBlock x:Name="CompactTodoDueText" Grid.Column="2" Style="{StaticResource CompactBodyTextStyle}"
@@ -608,7 +630,8 @@
             <Popup PlacementTarget="{Binding ElementName=ClockHotspot}"
                    Placement="Left"
                    AllowsTransparency="True"
-                   StaysOpen="True"
+                   StaysOpen="False"
+                   Closed="CalendarPopup_OnClosed"
                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                    IsOpen="{Binding IsCalendarPopupOpen, Mode=TwoWay}"
                    HorizontalOffset="-8"
@@ -641,6 +664,12 @@
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource HeaderIconButtonStyle}"
+                                        Height="30" Padding="8,0" Width="Auto"
+                                        Click="TodayCalendarButton_OnClick"
+                                        ToolTip="{DynamicResource Common.Today}">
+                                    <TextBlock Text="{DynamicResource Common.Today}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Button>
                                 <Button Style="{StaticResource HeaderIconButtonStyle}"
                                         Width="32" Height="30"
                                         Click="PreviousCalendarMonthButton_OnClick"

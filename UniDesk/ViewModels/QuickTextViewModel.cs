@@ -209,12 +209,14 @@ public partial class QuickTextViewModel : ObservableObject, IDisposable
         _ = ReloadAsync();
     }
 
+    private const int SidebarVisibleItemLimit = 15;
+
     public async Task ReloadAsync()
     {
         var generation = Interlocked.Increment(ref _loadGeneration);
         try
         {
-            var historyTask = _quickTextService.GetClipboardHistoryAsync(5);
+            var historyTask = _quickTextService.GetClipboardHistoryAsync(SidebarVisibleItemLimit);
             var snippetsTask = _quickTextService.GetTextSnippetsAsync();
             await Task.WhenAll(historyTask, snippetsTask);
             if (generation != _loadGeneration) return;
@@ -222,9 +224,9 @@ public partial class QuickTextViewModel : ObservableObject, IDisposable
             void Apply()
             {
                 ClipboardHistory.Clear();
-                foreach (var item in historyTask.Result.Take(5)) ClipboardHistory.Add(item);
+                foreach (var item in historyTask.Result.Take(SidebarVisibleItemLimit)) ClipboardHistory.Add(item);
                 TextSnippets.Clear();
-                foreach (var snippet in snippetsTask.Result.Take(5)) TextSnippets.Add(snippet);
+                foreach (var snippet in snippetsTask.Result.Take(SidebarVisibleItemLimit)) TextSnippets.Add(snippet);
                 OnPropertyChanged(nameof(HasClipboardHistory));
                 OnPropertyChanged(nameof(HasTextSnippets));
             }

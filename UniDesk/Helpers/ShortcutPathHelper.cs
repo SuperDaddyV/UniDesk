@@ -16,6 +16,21 @@ public static class ShortcutPathHelper
 
     public static ShortcutItem CreateFromPath(string path, int sortOrder)
     {
+        if (TryParseSupportedHttpUri(path, out var webUri))
+        {
+            var host = webUri!.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+                ? webUri.Host[4..]
+                : webUri.Host;
+            return new ShortcutItem
+            {
+                Name = string.IsNullOrWhiteSpace(host) ? webUri.AbsoluteUri : host,
+                Path = webUri.AbsoluteUri,
+                IconLookupPath = null,
+                Type = ShortcutType.Application,
+                SortOrder = sortOrder
+            };
+        }
+
         var name = GetDisplayName(path);
 
         if (string.IsNullOrWhiteSpace(name))
@@ -48,6 +63,11 @@ public static class ShortcutPathHelper
             return false;
         }
 
+        if (TryParseSupportedHttpUri(path, out _))
+        {
+            return true;
+        }
+
         try
         {
             return File.Exists(path) || Directory.Exists(path);
@@ -56,6 +76,25 @@ public static class ShortcutPathHelper
         {
             return false;
         }
+    }
+
+    public static bool TryParseSupportedHttpUri(string? value, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var candidate) ||
+            (candidate.Scheme != Uri.UriSchemeHttps && candidate.Scheme != Uri.UriSchemeHttp) ||
+            string.IsNullOrWhiteSpace(candidate.Host))
+        {
+            return false;
+        }
+
+        uri = candidate;
+        return true;
     }
 
     private static string GetDisplayName(string path)

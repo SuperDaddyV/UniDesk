@@ -7,7 +7,10 @@ public static class ModelRadarLinkBuilder
     private const string Origin = "https://modeldial.com";
 
     public static Uri BuildFullRankingUri(ModelRadarCategory category) =>
-        new($"{Origin}/radar?axis={GetAxis(category)}");
+        new($"{Origin}/leaderboard/coding?axis={GetAxis(category)}");
+
+    public static Uri BuildAutonomousRankingUri() =>
+        new($"{Origin}/leaderboard/intelligence");
 
     public static Uri? BuildModelDetailUri(string? model, string? effort, ModelRadarCategory category)
     {
@@ -27,19 +30,29 @@ public static class ModelRadarLinkBuilder
 
         // Compare the original input with the route we construct. Uri normalizes dot
         // segments, so checking only AbsolutePath would accept traversal-shaped input.
-        if (uri.AbsolutePath == "/data-license")
-            return uri.OriginalString == $"{Origin}/data-license";
-
-        if (uri.AbsolutePath == "/radar" && uri.Query.Length == 0)
-            return uri.OriginalString == $"{Origin}/radar";
+        if (uri.Query.Length == 0 && uri.AbsolutePath is
+                "/data-license" or
+                "/leaderboard/coding" or
+                "/en/leaderboard/coding" or
+                "/leaderboard/intelligence" or
+                "/en/leaderboard/intelligence" or
+                "/subscriptions" or
+                "/en/subscriptions" or
+                "/radar")
+        {
+            return uri.OriginalString == $"{Origin}{uri.AbsolutePath}";
+        }
 
         var parameters = uri.Query.TrimStart('?').Split('&');
         if (parameters.Length == 0 || !parameters[0].StartsWith("axis=", StringComparison.Ordinal) ||
             !TryGetCategory(parameters[0][5..], out var category))
             return false;
 
-        if (uri.AbsolutePath == "/radar")
-            return parameters.Length == 1 && uri.OriginalString == BuildFullRankingUri(category).AbsoluteUri;
+        if (uri.AbsolutePath is "/leaderboard/coding" or "/en/leaderboard/coding" or "/radar")
+        {
+            return parameters.Length == 1 &&
+                   uri.OriginalString == $"{Origin}{uri.AbsolutePath}?axis={GetAxis(category)}";
+        }
 
         const string modelPathPrefix = "/models/";
         if (!uri.AbsolutePath.StartsWith(modelPathPrefix, StringComparison.Ordinal) ||
@@ -68,6 +81,7 @@ public static class ModelRadarLinkBuilder
 
     private static string GetAxis(ModelRadarCategory category) => category switch
     {
+        ModelRadarCategory.AutonomousDelivery => "mainline_closure",
         ModelRadarCategory.Backend => "backend",
         ModelRadarCategory.Frontend => "frontend",
         ModelRadarCategory.Knowledge => "knowledge",
@@ -81,6 +95,7 @@ public static class ModelRadarLinkBuilder
         category = axis switch
         {
             "overall" => ModelRadarCategory.Overall,
+            "mainline_closure" => ModelRadarCategory.AutonomousDelivery,
             "backend" => ModelRadarCategory.Backend,
             "frontend" => ModelRadarCategory.Frontend,
             "knowledge" => ModelRadarCategory.Knowledge,

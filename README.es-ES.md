@@ -117,10 +117,10 @@ Casos de uso habituales:
 
 ## 📦 Instalación
 
-El punto oficial de distribución del instalador estable `v2.2.4` es la [GitHub Release v2.2.4](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.4). Esta versión exacta usa una excepción estable sin firma aprobada por separado. El instalador es `Authenticode: NotSigned`, por lo que Windows puede mostrar un aviso de SmartScreen o de una política empresarial. Descárgalo desde la Release oficial y verifica el SHA-256 publicado. El nombre del instalador es:
+El punto oficial de distribución del instalador estable `v2.2.5` es la [GitHub Release v2.2.5](https://github.com/SuperDaddyV/UniDesk/releases/tag/v2.2.5). Esta versión exacta usa una excepción estable sin firma aprobada por separado. El instalador es `Authenticode: NotSigned`, por lo que Windows puede mostrar un aviso de SmartScreen o de una política empresarial. Descárgalo desde la Release oficial y verifica el SHA-256 publicado. El nombre del instalador es:
 
 ```powershell
-UniDesk_Setup_2.2.4.exe
+UniDesk_Setup_2.2.5.exe
 ```
 
 Se recomienda cerrar UniDesk antes de instalar o actualizar.
@@ -159,10 +159,10 @@ dotnet run --project UniDesk\UniDesk.csproj
 Crear un candidato local sin firmar desde un árbol de trabajo limpio:
 
 ```powershell
-.\scripts\Build-Release.ps1 -Version 2.2.4
+.\scripts\Build-Release.ps1 -Version 2.2.5
 ```
 
-El script publica la aplicación, el servicio de hardware y la herramienta de reparación en un directorio nuevo con versión, y compila el instalador únicamente desde esas entradas. Un artefacto `v2.2.4` sin firmar creado desde un árbol limpio debe superar `Test-UnsignedReleaseReadiness.ps1`, la matriz manual aplicable y la aprobación final del propietario del proyecto antes de publicarse. El flujo de SignPath se conserva para futuras versiones firmadas y nunca crea una GitHub Release automáticamente.
+El script publica la aplicación, el servicio de hardware y la herramienta de reparación en un directorio nuevo con versión, y compila el instalador únicamente desde esas entradas. Un artefacto `v2.2.5` sin firmar creado desde un árbol limpio debe superar `Test-UnsignedReleaseReadiness.ps1`, la matriz manual aplicable y la aprobación final del propietario del proyecto antes de publicarse. El flujo de SignPath se conserva para futuras versiones firmadas y nunca crea una GitHub Release automáticamente.
 
 ## 🧰 Tecnología
 
@@ -184,7 +184,7 @@ El historial del portapapeles incluye filtrado de contenido sensible para reduci
 
 ## Code signing policy
 
-Los paquetes públicos siguen la [política de firma de código](CODE_SIGNING_POLICY.md) y la [política de privacidad](PRIVACY.md). `v2.2.4` usa una excepción aprobada para esta versión exacta: debe proceder de la revisión pública exacta, recibir aprobación manual, superar las comprobaciones completas de carga y SHA-256, e indicar claramente `Authenticode: NotSigned` y que Windows puede mostrar un aviso de SmartScreen o de una política empresarial.
+Los paquetes públicos siguen la [política de firma de código](CODE_SIGNING_POLICY.md) y la [política de privacidad](PRIVACY.md). `v2.2.5` usa una excepción aprobada para esta versión exacta: debe proceder de la revisión pública exacta, recibir aprobación manual, superar las comprobaciones completas de carga y SHA-256, e indicar claramente `Authenticode: NotSigned` y que Windows puede mostrar un aviso de SmartScreen o de una política empresarial.
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
@@ -192,10 +192,11 @@ Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
 Las versiones recientes incluyen:
 
-- Radar con líder general en una fila y seis categorías Top 5, conservando el mejor nivel de cada modelo; se retira la recomendación de valor.
-- Preferencias separadas para módulos expandidos y compactos, altura adaptable y ajustes de título, hardware y textos rápidos.
-- Corregidos la posición DPI del menú de bandeja y el bloqueo al guardar durante el cierre; la actualización solicita un cierre normal y se detiene ante rechazo o tiempo agotado.
-- La instalación / actualización / desinstalación manual del artefacto final, varios monitores / DPI físicos y la elevación de hardware siguen sin verificar; véase la [matriz](docs/release-test-matrix-2.2.4.md).
+- Renovación de ligereza y consumo: suspensión automática al ocultar en bandeja o bloquear sesión, reposo inactivo de 15 s y tuberías sin truncamiento en el servicio de hardware, y retirada de la fuente embebida de 32.3 MB (instalador reducido a ~111 MB).
+- Radar de modelos ModelDial v3 con cambio entre tableros Código / Ejecución, actualización ligera con `ETag / HTTP 304`, caché compacta, insignia «Nuevo» tras el nombre del modelo y pie en una sola línea.
+- Cristal esmerilado DWM nativo con esquinas redondeadas en Windows 11 (con interruptor en vivo en Apariencia), bordes especulares diagonales, barras de desplazamiento translúcidas, cifras tabulares y barras de carga de `2px`.
+- Mejoras de productividad en todos los módulos: navegación por teclado en Búsqueda global, alta rápida con Enter y alertas de vencimiento en Tareas, notas no modales, acciones al pasar el ratón en Textos rápidos, accesos `http(s)://`, ajuste a bordes y cambio de ancho lateral.
+- La instalación / actualización / desinstalación manual del artefacto final, varios monitores / DPI físicos y la elevación de hardware siguen sin verificar; véase la [matriz](docs/release-test-matrix-2.2.5.md).
 - Gestión de módulos con mostrar / ocultar y ordenación.
 - Arrastrar para añadir accesos directos y ordenación libre.
 - Notas rápidas con varias notas, guardado automático, fijar y copiar.

@@ -84,8 +84,8 @@ public class ReleasePipelineTests
             "Test-UnsignedReleaseReadiness.ps1"));
 
         Assert.Contains("[string]$ExpectedSourceRevision", script, StringComparison.Ordinal);
-        Assert.Contains("[string]$ExpectedVersion = '2.2.4'", script, StringComparison.Ordinal);
-        Assert.Contains("@('2.1.0', '2.2.0', '2.2.1', '2.2.2', '2.2.3', '2.2.4')", script, StringComparison.Ordinal);
+        Assert.Contains("[string]$ExpectedVersion = '2.2.5'", script, StringComparison.Ordinal);
+        Assert.Contains("@('2.1.0', '2.2.0', '2.2.1', '2.2.2', '2.2.3', '2.2.4', '2.2.5')", script, StringComparison.Ordinal);
         Assert.Contains("-cnotcontains $ExpectedVersion", script, StringComparison.Ordinal);
         Assert.Contains("Test-ReleasePayloadIntegrity.ps1", script, StringComparison.Ordinal);
         Assert.Contains("-isnot [bool]", script, StringComparison.Ordinal);
@@ -150,7 +150,7 @@ public class ReleasePipelineTests
                 JsonSerializer.Serialize(new
                 {
                     schema = 3,
-                    version = "2.2.4",
+                    version = "2.2.5",
                     isDirty = 0,
                     sourceRevision,
                     runtime = "win-x64"
@@ -180,7 +180,7 @@ public class ReleasePipelineTests
                 JsonSerializer.Serialize(new
                 {
                     schema = 3,
-                    version = "2.2.4",
+                    version = "2.2.5",
                     isDirty = false,
                     sourceRevision = expectedRevision,
                     runtime = "win-x64"
@@ -212,7 +212,7 @@ public class ReleasePipelineTests
                 JsonSerializer.Serialize(new
                 {
                     schema = 3,
-                    version = "2.2.4",
+                    version = "2.2.5",
                     isDirty = false,
                     sourceRevision,
                     runtime = "win-x64"
@@ -230,10 +230,10 @@ public class ReleasePipelineTests
 
     [Theory]
     [InlineData("2.1.1")]
-    [InlineData("2.2.5")]
+    [InlineData("2.2.6")]
     [InlineData("2.3.0")]
     [InlineData("2.2.0-rc.1")]
-    [InlineData("2.2.4-rc.1")]
+    [InlineData("2.2.5-rc.1")]
     public void UnsignedReleaseReadinessGate_ShouldRejectVersionsWithoutExplicitException(
         string version)
     {
@@ -272,7 +272,8 @@ public class ReleasePipelineTests
     [InlineData("2.2.2")]
     [InlineData("2.2.3")]
     [InlineData("2.2.4")]
-    public void UnsignedReleaseReadinessGate_ShouldRecognizeOnlyTheSixApprovedStableVersions(
+    [InlineData("2.2.5")]
+    public void UnsignedReleaseReadinessGate_ShouldRecognizeOnlyTheApprovedStableVersions(
         string version)
     {
         var sourceRevision = GetCurrentSourceRevision();
@@ -721,8 +722,8 @@ public class ReleasePipelineTests
     public void BuildInputs_ShouldBeLockedForReproducibleRestore()
     {
         var globalJson = File.ReadAllText(Path.Combine(ProjectRoot, "global.json"));
-        Assert.Contains("10.0.302", globalJson, StringComparison.Ordinal);
-        Assert.Contains("\"rollForward\": \"disable\"", globalJson, StringComparison.Ordinal);
+        Assert.Contains("10.0.303", globalJson, StringComparison.Ordinal);
+        Assert.Contains("\"rollForward\": \"latestPatch\"", globalJson, StringComparison.Ordinal);
 
         foreach (var projectDirectory in new[]
                  {
@@ -812,6 +813,7 @@ public class ReleasePipelineTests
         Assert.Contains("v2.2.2 unsigned release exception", codeSigningPolicy, StringComparison.Ordinal);
         Assert.Contains("v2.2.3 unsigned release exception", codeSigningPolicy, StringComparison.Ordinal);
         Assert.Contains("v2.2.4 unsigned release exception", codeSigningPolicy, StringComparison.Ordinal);
+        Assert.Contains("v2.2.5 unsigned release exception", codeSigningPolicy, StringComparison.Ordinal);
         Assert.Contains("Test-UnsignedReleaseReadiness.ps1", File.ReadAllText(Path.Combine(
             ProjectRoot,
             "docs",
@@ -836,6 +838,10 @@ public class ReleasePipelineTests
             ProjectRoot,
             "docs",
             "release-test-matrix-2.2.4.md")), StringComparison.Ordinal);
+        Assert.Contains("Test-UnsignedReleaseReadiness.ps1", File.ReadAllText(Path.Combine(
+            ProjectRoot,
+            "docs",
+            "release-test-matrix-2.2.5.md")), StringComparison.Ordinal);
     }
 
     [Fact]

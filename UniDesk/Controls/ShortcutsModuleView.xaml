@@ -144,6 +144,10 @@
                               Drop="ShortcutItem_OnDrop">
                             <Grid.ContextMenu>
                                 <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="{DynamicResource Shortcut.OpenLocation}"
+                                              Command="{Binding PlacementTarget.Tag.OpenShortcutLocationCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}"/>
+                                    <Separator/>
                                     <MenuItem Header="{DynamicResource Shortcut.MovePrevious}"
                                               Command="{Binding PlacementTarget.Tag.MoveShortcutUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                               CommandParameter="{Binding}"/>
@@ -156,6 +160,11 @@
                                               CommandParameter="{Binding}"/>
                                     <MenuItem Header="{DynamicResource Shortcut.MoveLast}"
                                               Command="{Binding PlacementTarget.Tag.MoveShortcutToLastCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}"/>
+                                    <Separator/>
+                                    <MenuItem Header="{DynamicResource Common.Delete}"
+                                              Tag="Danger"
+                                              Command="{Binding PlacementTarget.Tag.DeleteShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                               CommandParameter="{Binding}"/>
                                 </ContextMenu>
                             </Grid.ContextMenu>
@@ -313,6 +322,12 @@
                                                     FontSize="11"
                                                     Command="{Binding DataContext.OpenSystemAppMenuCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     Content="{DynamicResource Shortcut.SystemApp}"/>
+                                            <Button Style="{StaticResource GhostButtonStyle}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="10,6"
+                                                    FontSize="11"
+                                                    Command="{Binding DataContext.AddShortcutFromClipboardUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    Content="{DynamicResource Shortcut.AddUrlFromClipboard}"/>
                                         </StackPanel>
     
                                         <StackPanel Grid.IsSharedSizeScope="True"

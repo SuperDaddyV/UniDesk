@@ -47,12 +47,37 @@ public class TodoDueIsTodayConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not TodoItem todo || todo.DueDate == null)
+        if (value is not TodoItem todo || todo.DueDate == null || todo.IsCompleted)
         {
             return false;
         }
 
-        return todo.DueDate.Value.Date == DateTime.Today;
+        var due = todo.DueDate.Value;
+        var hasTime = due.TimeOfDay.TotalSeconds > 0;
+        if (hasTime && due < DateTime.Now)
+        {
+            return false;
+        }
+
+        return due.Date == DateTime.Today;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public class TodoDueIsOverdueConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not TodoItem todo || todo.DueDate == null || todo.IsCompleted)
+        {
+            return false;
+        }
+
+        var due = todo.DueDate.Value;
+        var hasTime = due.TimeOfDay.TotalSeconds > 0;
+        return hasTime ? due < DateTime.Now : due.Date < DateTime.Today;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

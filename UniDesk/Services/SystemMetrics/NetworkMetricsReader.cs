@@ -11,6 +11,11 @@ public sealed class NetworkMetricsReader : INetworkMetricsReader
         "tailscale", "zerotier", "bluetooth"
     ];
 
+    private static readonly TimeSpan AdapterCacheDuration = TimeSpan.FromSeconds(30);
+    private static readonly object AdapterCacheLock = new();
+    private static NetworkInterface[] _cachedAdapters = [];
+    private static long _lastAdapterRefreshTick = long.MinValue;
+
     private readonly Func<NetworkSample> _readSample;
     private NetworkSample? _previous;
 
@@ -66,33 +71,60 @@ public sealed class NetworkMetricsReader : INetworkMetricsReader
             return false;
         }
 
-        var text = $"{name} {description}".ToLowerInvariant();
-        return !VirtualAdapterKeywords.Any(text.Contains);
+        foreach (var keyword in VirtualAdapterKeywords)
+        {
+            if ((!string.IsNullOrEmpty(name) && name.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(description) && description.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static NetworkInterface[] GetCachedUsableAdapters()
+    {
+        var now = Environment.TickCount64;
+        lock (AdapterCacheLock)
+        {
+            if (_cachedAdapters.Length > 0 &&
+                now - _lastAdapterRefreshTick < (long)AdapterCacheDuration.TotalMilliseconds)
+            {
+                return _cachedAdapters;
+            }
+
+            var usable = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(adapter => IsUsableAdapter(
+                    adapter.OperationalStatus,
+                    adapter.NetworkInterfaceType,
+                    adapter.Name,
+                    adapter.Description))
+                .ToArray();
+            _cachedAdapters = usable;
+            _lastAdapterRefreshTick = now;
+            return usable;
+        }
     }
 
     private static NetworkSample ReadSystemSample()
     {
         double received = 0;
         double sent = 0;
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (var adapter in GetCachedUsableAdapters())
         {
-            if (!IsUsableAdapter(
-                    adapter.OperationalStatus,
-                    adapter.NetworkInterfaceType,
-                    adapter.Name,
-                    adapter.Description))
-            {
-                continue;
-            }
-
             try
             {
-                var stats = adapter.GetIPv4Statistics();
+                var stats = adapter.GetIPStatistics();
                 received += Math.Max(0, stats.BytesReceived);
                 sent += Math.Max(0, stats.BytesSent);
             }
             catch
             {
+                lock (AdapterCacheLock)
+                {
+                    _lastAdapterRefreshTick = long.MinValue;
+                }
             }
         }
 

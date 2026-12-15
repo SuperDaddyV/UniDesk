@@ -159,6 +159,59 @@ public sealed class ModelRadarPresentationRevisionTests
         Assert.Equal(string.Empty, Property<string>(row, "RecentHighlightText"));
     }
 
+    [Fact]
+    public async Task OfficialDisplayName_ShouldBePreservedVerbatim_AndBoardSwitchShouldExposeAutonomousExecution()
+    {
+        var codingEntry = Entry() with
+        {
+            Model = "gpt-6.3-astra",
+            ModelDisplayName = "GPT-6.3 Astra",
+            ReasoningEffort = "max",
+            OverallScore = 75.46,
+            AutonomousDeliveryScore = 86.44,
+            ReleaseDate = "2026-12-10"
+        };
+        var agentEntry = Entry() with
+        {
+            Model = "deepseek-v4.1-flash-1214",
+            ModelDisplayName = "DeepSeek V4.1 Flash (1214)",
+            ReasoningEffort = "medium",
+            OverallScore = 83.03,
+            AutonomousDeliveryScore = 99.53,
+            BackendScore = 98.48,
+            AestheticScore = 63.37,
+            FrontendScore = 97.41,
+            MaintainabilityScore = 26.99,
+            TotalTurns = 31
+        };
+        var snapshot = Snapshot(codingEntry) with
+        {
+            UsesAutonomousDeliveryAxis = true,
+            AutonomousDeliveryTop = [new(1, codingEntry, codingEntry.AutonomousDeliveryScore)],
+            AutonomousExecution = new ModelRadarAutonomousBoardSnapshot
+            {
+                Revision = "rev-1",
+                PublishedAt = Now,
+                OverallLeader = agentEntry,
+                OverallTop = [new(1, agentEntry, agentEntry.OverallScore)],
+                DeliveryTop = [new(1, agentEntry, agentEntry.AutonomousDeliveryScore)]
+            }
+        };
+        using var viewModel = ViewModel(new FakeService(snapshot));
+        await viewModel.SetEnabledAsync(true);
+
+        Assert.Equal("GPT-6.3 Astra", viewModel.OverallDecision!.ModelName);
+        Assert.Contains("2026-12-10", viewModel.OverallDecision.ToolTipText);
+        Assert.True(viewModel.HasAutonomousExecutionBoard);
+
+        viewModel.SelectBoardCommand.Execute(ModelRadarBoard.AutonomousExecution);
+
+        Assert.True(viewModel.IsAutonomousBoardSelected);
+        Assert.Equal("DeepSeek V4.1 Flash (1214)", viewModel.OverallDecision!.ModelName);
+        Assert.Equal("83.03", viewModel.OverallDecision.ScoreText);
+        Assert.Equal("https://modeldial.com/leaderboard/intelligence", viewModel.FullRankingUri.AbsoluteUri);
+    }
+
     private static T Property<T>(object instance, string name)
     {
         var property = instance.GetType().GetProperty(name);

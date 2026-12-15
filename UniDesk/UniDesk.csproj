@@ -8,9 +8,10 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>icon\unidesk1-removebg-preview.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.2.4</Version>
-    <AssemblyVersion>2.2.4.0</AssemblyVersion>
-    <FileVersion>2.2.4.0</FileVersion>
+    <Version>2.2.5</Version>
+    <AssemblyVersion>2.2.5.0</AssemblyVersion>
+    <FileVersion>2.2.5.0</FileVersion>
+    <SatelliteResourceLanguages>en;zh-Hans;ja;es</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -45,7 +46,6 @@
     <Resource Include="icon\QWeather-Icons-1.8.0\font\fonts\qweather-icons.ttf" />
     <Resource Include="Resources\Fonts\JetBrainsMono-*.ttf" />
     <Resource Include="Resources\Fonts\Inter-*.otf" />
-    <Resource Include="Resources\Fonts\SourceHanSansSC-*.otf" />
     <Content Include="icon\QWeather-Icons-1.8.0\font\qweather-icons.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
